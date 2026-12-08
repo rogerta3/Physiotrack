@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Última actualización: 7 de diciembre de 2026.
+Última actualización: 8 de diciembre de 2026.
 
 ## Resumen
 
@@ -18,9 +18,10 @@ Dos cosas que conviene no perder de vista al leer eso:
 - **El panel hay que abrirlo desde esa dirección**, no desde el archivo local:
   el enlace que genera para cada paciente se construye a partir de dónde esté
   abierto. Desde `file://` genera enlaces que no sirven a nadie.
-- **La app puede perder sesiones diciendo que las ha guardado.** Ver «Pérdida
-  silenciosa de sesiones» en `06-pendientes.md`. Es bloqueante para pacientes
-  reales, por delante del PIN.
+- **La app publicada todavía puede perder sesiones diciendo que las ha
+  guardado.** El arreglo está escrito (ver «Pérdida silenciosa de sesiones» en
+  `06-pendientes.md`) pero **no se ha subido a GitHub**, así que la dirección
+  publicada sigue sirviendo la versión con el fallo.
 
 | Parte | Estado |
 |---|---|
@@ -30,11 +31,12 @@ Dos cosas que conviene no perder de vista al leer eso:
 | Funcionamiento sin cobertura | Hecho y verificado |
 | Panel del fisio (5 pantallas) | Hecho y verificado |
 | Motor de reglas / banderas | Hecho (6 reglas) y verificado |
-| Visibilidad configurable | Hecho y verificado |
+| Visibilidad configurable | Hecha en la base; la pantalla no la consulta |
 | Esquema cargado en el Supabase real | Hecho y comprobado |
 | Funciones del paciente en el Supabase real | Hecho y comprobado |
-| **Circuito completo contra el Supabase real** | **Pendiente** |
-| Publicación en GitHub Pages | Pendiente |
+| **Circuito completo contra el Supabase real** | **Hecho y comprobado** |
+| Publicación en GitHub Pages | Hecha y comprobada desde otro dispositivo |
+| Visibilidad respetada en la pantalla del paciente | **No** (ver abajo) |
 | PIN de acceso del paciente | Pendiente (necesario antes de pacientes reales) |
 
 ## Importante sobre lo «verificado»
@@ -102,6 +104,54 @@ sesiones» en `06-pendientes.md`.
 **Tampoco se probó `paciente_marcar_nota` con una nota ajena**, porque no había
 notas creadas. La función filtra por `paciente_id`, pero no está verificado.
 
+### Con una persona de verdad, desde su móvil (8 de diciembre de 2026)
+
+Un conocido que sabe que es una prueba. (Este repositorio es público, así que
+aquí no van nombres ni textos de nadie.) Entró por el enlace publicado desde su
+propio dispositivo, con una rutina creada **después** de que él ya hubiera
+entrado. Preguntando al Supabase real con la clave pública:
+
+- `paciente_programa` le devuelve **el ejercicio nuevo entero** («El reloj
+  pélvico»), con objetivo, posición inicial, los cinco pasos de ejecución,
+  material, errores comunes, progresiones y el vídeo. La rutina cambió sin que
+  nadie reenviara nada: **son los criterios 4 y 5** de `01-vision.md`.
+- `paciente_historial` tiene **su sesión**: 1 ejercicio hecho, EVA 4 antes y 3
+  después. Llegó desde su móvil al servidor sola.
+- `paciente_notas` le devuelve **solo su nota**, sin `notas_privadas` ni rastro
+  del otro paciente del mismo fisio.
+- Las **nueve tablas siguen cerradas** al rol anónimo, y el código con
+  `' or '1'='1`, con `%` o vacío se rechaza. Minúsculas sí entran, que es lo
+  previsto (`upper(trim())`).
+
+### Dos cosas que salieron de esa prueba
+
+**1. La gráfica de dolor necesita dos sesiones para dibujarse.** Se encendió el
+interruptor y no apareció nada. No era el interruptor: `evolucionHTML` en
+`js/views/progreso.js` corta en seco si hay menos de dos sesiones con EVA
+(línea 70, `if (datos.length < 2) return ''`). Comprobado en la app publicada:
+con una sesión no sale la sección; con dos sale, con sus dos barras. Tiene
+sentido —una barra sola no es una evolución— pero **no se le dice al paciente**,
+así que parece que algo está roto. Falta una línea explicándolo.
+
+**2. La pantalla de Progreso no consulta la visibilidad.** `Datos.puedeVer()`
+existe y funciona, y la base **sí** retiene el EVA cuando el fisio apaga la
+gráfica (`paciente_historial` lo pone a `null`). Pero esa pantalla no lee del
+servidor: lee el espejo local de `js/storage.js`, donde el paciente tiene sus
+propios EVA porque los escribió él. Comprobado en la app publicada: forzando
+`Datos.puedeVer()` a devolver «no» para todo, la gráfica se sigue dibujando.
+`puedeVer` no tiene ni una llamada en toda la app.
+
+Consecuencias, y ninguna es un escape de datos de otra persona:
+
+- Apagar la gráfica de dolor **no la quita del móvil del paciente**. Si eso se
+  apaga por criterio clínico —que alguien no se fije en el número— hoy no surte
+  efecto.
+- `Datos.historial()` está escrita y **nadie la llama**. Un paciente que cambie
+  de móvil entra bien y ve su rutina, pero su Progreso aparece vacío aunque el
+  servidor tenga las sesiones.
+
+Anotado en `06-pendientes.md`.
+
 ## Qué está hecho
 
 ### Base de datos
@@ -116,8 +166,11 @@ ejercicios, ficha individual, modo entreno paso a paso con temporizador de
 isométricos, y progreso.
 
 Entra por enlace con código, sin registro. Carga la rutina del servidor, guarda
-las sesiones allí, funciona sin cobertura y sincroniza al volver la red. Respeta
-los interruptores de visibilidad.
+las sesiones allí, funciona sin cobertura y sincroniza al volver la red.
+
+**Los interruptores de visibilidad los respeta la base, no la pantalla.** La
+pantalla de Progreso dibuja desde el espejo local y no pregunta por ellos: ver
+«Dos cosas que salieron de esa prueba» más arriba.
 
 Registra: ejercicios hechos y omitidos, series completadas, EVA antes y después,
 RPE, molestia por ejercicio, sueño y fatiga (plegados, opcionales) y comentario.
@@ -147,15 +200,17 @@ Más el alta de paciente con generación de enlace y botón de WhatsApp.
 - [x] Comprobar en el servidor real que un paciente no ve datos de otro
 - [x] Recorrer el circuito desde la app del paciente en un navegador
 - [x] El fisio ve la sesión en su panel sin pedir nada
-- [ ] Cambiar la rutina y comprobar que el paciente ve el cambio
+- [x] Cambiar la rutina y comprobar que el paciente ve el cambio (criterios 4 y
+      5 de `01-vision.md`, 8 de diciembre de 2026)
 - [x] Borrar los datos de prueba (el paciente de pruebas se borró por SQL:
       el panel no tiene borrado real, solo «dar de baja»)
 - [x] Publicar la app en GitHub Pages
 - [x] Probar el enlace publicado desde el dispositivo de otra persona: entra y
-      el sistema le reconoce como su paciente (9 de diciembre de 2026)
-- [ ] Recorrer el circuito completo contra el servidor real
-- [ ] Subir a GitHub y publicar con GitHub Pages
-- [ ] Comprobar en el servidor real que un paciente no ve datos de otro
+      el sistema le reconoce como su paciente (8 de diciembre de 2026)
+- [x] Que ese paciente haga una sesión desde su móvil y llegue al servidor
+- [ ] **Publicar el arreglo de la pérdida silenciosa de sesiones.** Está hecho
+      en los archivos de este ordenador pero sin subir, así que la app que usan
+      los dos pacientes de prueba ahora mismo **todavía tiene el fallo**
 
 ### Antes de usarlo con pacientes reales
 - [ ] PIN de 4 dígitos además del enlace

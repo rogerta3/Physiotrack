@@ -4,34 +4,73 @@ Ordenados por cuándo hacen falta, no por dificultad.
 
 ---
 
+## Resuelto
+
+### Pérdida silenciosa de sesiones — arreglado el 8 de diciembre de 2026
+
+Era el bloqueante más grave: la app decía «guardado» cuando había escrito en el
+móvil, no cuando la sesión había llegado al fisio. El paciente creía haber
+registrado su entreno y el fisio veía «no ha entrenado». Eso no es un dato que
+falta, es un dato equivocado, y con él se decide la progresión de carga.
+
+Los tres huecos y lo que se hizo con cada uno:
+
+**1. El envío fallaba en silencio** (`js/storage.js`, `enviarAlFisio`). Un error
+que no fuera «sin conexión» se quedaba en un `console.warn`. Peor: si el enlace
+del paciente había caducado, `Datos.guardarSesion` lanzaba el error **antes** de
+encolar la sesión, así que el dato se perdía del todo.
+
+Ahora la sesión se encola **siempre**, incluso con el enlace caducado, y el
+paciente ve un aviso que le dice qué hacer. Cada sesión del espejo local guarda
+su estado de envío (`enviada`, `pendiente`, `apartada`), que la capa de datos
+mantiene al día.
+
+**2. La cola descartaba a propósito** (`js/data/datos.js`, `sincronizar`). Si el
+servidor rechazaba una sesión, se tiraba para que no bloqueara a las demás.
+
+Ahora se distinguen tres clases de fallo. «Sin red» y «enlace caducado» cortan
+la subida sin gastar intentos, porque la sesión no tiene la culpa. Un rechazo
+del servidor sobre una sesión concreta le anota un intento y sigue con las
+demás, para que no atasque la cola; a los cinco intentos la sesión se **aparta**
+a `pt.apartadas`, con la sesión entera y el motivo del rechazo. Nada se tira.
+El desbordamiento de la cola (antes un `slice` silencioso) también aparta.
+
+**3. La interfaz no decía nada.** Ahora, y solo cuando hay algo que decir:
+
+- Una **banda** arriba de todas las pantallas: «2 sesiones no han llegado a tu
+  fisio · Ver». Desaparece sola cuando todo sube.
+- Un **sello por sesión** en el historial de Progreso: *Enviada*, *Pendiente* o
+  *No enviada*. Las sesiones anteriores a este cambio no llevan sello: no
+  consta que estén enviadas, pero tampoco lo contrario, y asustar sin motivo
+  tampoco ayuda.
+- La **pantalla final del entreno** ya no dice «guardada» a secas: dice
+  «Guardada en este dispositivo, enviándose a tu fisio» y cambia en su sitio a
+  «Enviada a tu fisioterapeuta» en cuanto el servidor contesta. No se bloquea
+  la interfaz esperando, que era la decisión original y sigue en pie.
+- Un botón **Reintentar ahora** en Progreso, que devuelve las apartadas a la
+  cola y vuelve a intentarlo.
+
+**En el panel**, los textos ya no afirman lo que el panel no sabe: «Lleva días
+sin entrenar» pasó a «Sin sesiones desde hace días», «Todavía no ha empezado» a
+«No ha llegado ninguna sesión», y «nunca» a «nada recibido». No es cosmético:
+el panel solo ve lo que le llega, y afirmar que alguien no ha entrenado cuando
+lo único cierto es que no ha llegado nada es el error que origina todo esto.
+Una sesión que sube tarde llega con su fecha real (`realizada_en`), así que
+estos avisos se corrigen solos en cuanto el dato entra.
+
+*Lo que sigue sin estar cubierto:* los dos puntos de abajo, «Aviso cuando el
+navegador no guarda nada» y «El panel no sabe lo que no le ha llegado».
+
+---
+
 ## Bloqueantes para usarlo con pacientes reales
 
-### Pérdida silenciosa de sesiones
+### El arreglo de la pérdida de sesiones está sin publicar
 
-Encontrado el 8 de diciembre de 2026 probando el circuito contra el Supabase
-real. **Es el más grave de los pendientes**, porque el fallo no se ve: el
-paciente cree que ha registrado su entreno y el fisio cree que no ha entrenado.
-
-La app dice «guardado» cuando ha escrito en el móvil, no cuando la sesión ha
-llegado al fisio. La decisión de no esperar es deliberada y está bien razonada
-—nadie quiere mirar una rueda girando al acabar de entrenar— pero deja tres
-huecos sin tapar:
-
-1. `js/storage.js`, en `enviarAlFisio`: si el envío falla con un error que no
-   sea «sin conexión», solo se hace `console.warn`. El paciente no ve nada.
-2. `js/data/datos.js`, en `sincronizar`: si el servidor rechaza una sesión de la
-   cola, **se descarta a propósito** para que no bloquee el resto. Otro
-   `console.warn` y el dato desaparece.
-3. Nada en la interfaz dice cuántas sesiones están pendientes de subir.
-   `Datos.pendientes()` existe y no se usa para avisar al paciente.
-
-*Qué haría falta:* que el paciente vea el estado real («enviado al fisio» vs
-«pendiente de enviar»), que nada se descarte sin dejar rastro recuperable, y que
-el panel pueda distinguir «no ha entrenado» de «no me ha llegado».
-
-*Por qué es bloqueante:* el fisio decide la progresión de carga con estos datos.
-Una sesión que se pierde sin avisar no es un dato que falta, es un dato
-**equivocado** — «no entrenó» cuando sí entrenó.
+Lo de arriba está hecho en los archivos del ordenador de Roger, pero **sin
+subir a GitHub**. La dirección publicada —la que ya usan dos personas— sigue
+sirviendo la versión con el fallo. Hasta que se suba, lo de arriba no protege a
+nadie. Es un `commit` y un `push`, nada más.
 
 ### PIN de acceso del paciente
 Hoy quien tenga el enlace entra. Para datos de salud reales hace falta un
@@ -40,6 +79,62 @@ dispositivo.
 
 *Dónde:* columna `pin` en `pacientes`, comprobación en `pac_resolver`, pantalla
 en `js/views/entrada.js`. Unas 2 h.
+
+### Aviso cuando el navegador no guarda nada
+
+Lo que queda del fallo anterior. Todo el arreglo descansa en `localStorage`: la
+cola, las apartadas y el espejo del progreso. En una ventana de incógnito, el
+navegador lo borra todo al cerrarla, y con ello se va una sesión que estaba
+esperando a subir **sin que nadie se entere**. Es la explicación más probable de
+la sesión que no llegó el 8 de diciembre de 2026.
+
+*Qué haría falta:* comprobar al entrar si el almacenamiento sobrevive (probar a
+escribir y, donde esté disponible, `navigator.storage.persisted()`), y si no,
+avisar en la pantalla de acceso de que conviene abrir el enlace en una ventana
+normal. Media hora.
+
+### El panel no sabe lo que no le ha llegado
+
+Ahora el panel ya no dice «no ha entrenado» cuando lo que pasa es que no le ha
+llegado nada, pero sigue sin poder distinguir una cosa de otra: no tiene forma
+de saber que el móvil de un paciente tiene tres sesiones atascadas.
+
+*Qué haría falta:* que la app del paciente avise de cuántas lleva pendientes
+aunque no pueda subirlas enteras —un `ping` barato con el código y un número— y
+que la ficha lo muestre. Tiene truco: si no hay red, tampoco se puede avisar.
+Cubre el caso real de «el servidor rechaza esa sesión concreta», que es
+justamente el que no se arregla solo. Una hora larga.
+
+### La pantalla de Progreso no consulta la visibilidad
+
+Encontrado el 8 de diciembre de 2026 con un paciente real dentro. `Datos.puedeVer()`
+está escrita, funciona y **no se llama desde ningún sitio**. La pantalla de
+Progreso (`js/views/progreso.js`) dibuja desde el espejo local de
+`js/storage.js`, no de `Datos.historial()` —que tampoco se llama desde ningún
+sitio—. Comprobado en la app publicada: forzando `puedeVer` a «no» para todo,
+la gráfica de dolor se sigue dibujando.
+
+No es un escape de datos de otra persona: lo que se ve es lo que el propio
+paciente escribió en ese móvil. Pero rompe dos cosas:
+
+- Apagar la gráfica de dolor no la quita del móvil del paciente. Si se apaga
+  por criterio clínico, hoy no sirve de nada.
+- Quien cambie de móvil ve su Progreso vacío, aunque el servidor tenga sus
+  sesiones.
+
+*Qué haría falta:* que Progreso pida `Datos.historial()` y use el `verGrafica`
+que ya devuelve esa función, fundiéndolo con el espejo local por `idLocal` para
+no perder lo que todavía no ha subido ni duplicar lo que sí. Y pasar los
+bloques por `puedeVer` antes de pintarlos. Entre una y dos horas, y toca la
+pantalla que más mira el paciente, así que con las pruebas delante.
+
+### La gráfica de dolor no explica por qué no está
+
+Con una sola sesión, `evolucionHTML` devuelve cadena vacía (`progreso.js:70`,
+`if (datos.length < 2) return ''`). El fisio enciende el interruptor, el
+paciente mira y no hay nada: parece roto. El corte está bien —una barra sola no
+es una evolución—, lo que falta es decirlo: «Con una segunda sesión aparecerá
+aquí la evolución de tu dolor». Diez minutos.
 
 ### Cumplimiento del RGPD
 - Consentimiento explícito del paciente, por escrito y específico.
