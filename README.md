@@ -6,6 +6,19 @@ el cambio le llega al paciente sin que nadie reenvíe nada.
 
 HTML, CSS y JavaScript puro sobre Supabase. Sin frameworks ni dependencias.
 
+## Dónde está publicado
+
+| | |
+|---|---|
+| **Panel del fisio** | https://rogerta3.github.io/Physiotrack/panel.html |
+| **App del paciente** | https://rogerta3.github.io/Physiotrack/index.html |
+
+**Usa siempre el panel desde esa dirección, no desde el archivo local.** El
+enlace que genera para cada paciente se construye a partir de dónde esté
+abierto el panel (`PUI.enlaceDe`, en `js/panel/ui-panel.js`): abierto desde
+`file://` produce un enlace `file:///C:/...` que no funciona en ningún otro
+dispositivo, y es fácil mandárselo a alguien sin darse cuenta.
+
 | | Archivo | Quién entra | Cómo |
 |---|---|---|---|
 | **App del paciente** | `index.html` | El paciente | Enlace con código, sin cuenta |

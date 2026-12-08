@@ -11,9 +11,13 @@ Son los tres primeros criterios de éxito de `01-vision.md`.
 
 Dos cosas que conviene no perder de vista al leer eso:
 
-- **El enlace del paciente todavía no se puede enviar a nadie.** Es una ruta
-  local (`file:///C:/...`). Mientras la app no esté publicada, el producto no
-  funciona fuera del ordenador donde está la carpeta.
+- **Ya está publicada** en https://rogerta3.github.io/Physiotrack/ y
+  comprobada ahí: la app carga, el JavaScript arranca y habla con Supabase
+  desde `https://` (un código inválido devuelve «Ese código no es válido»,
+  que solo puede venir del servidor).
+- **El panel hay que abrirlo desde esa dirección**, no desde el archivo local:
+  el enlace que genera para cada paciente se construye a partir de dónde esté
+  abierto. Desde `file://` genera enlaces que no sirven a nadie.
 - **La app puede perder sesiones diciendo que las ha guardado.** Ver «Pérdida
   silenciosa de sesiones» en `06-pendientes.md`. Es bloqueante para pacientes
   reales, por delante del PIN.
@@ -144,9 +148,10 @@ Más el alta de paciente con generación de enlace y botón de WhatsApp.
 - [x] Recorrer el circuito desde la app del paciente en un navegador
 - [x] El fisio ve la sesión en su panel sin pedir nada
 - [ ] Cambiar la rutina y comprobar que el paciente ve el cambio
-- [ ] Borrar los pacientes de prueba y sus sesiones
-- [ ] Publicar la app: hoy el enlace del paciente es una ruta local y no se
-      le puede enviar a nadie
+- [x] Borrar los datos de prueba (el paciente de pruebas se borró por SQL:
+      el panel no tiene borrado real, solo «dar de baja»)
+- [x] Publicar la app en GitHub Pages
+- [ ] Probar el enlace publicado desde el móvil de otra persona
 - [ ] Recorrer el circuito completo contra el servidor real
 - [ ] Subir a GitHub y publicar con GitHub Pages
 - [ ] Comprobar en el servidor real que un paciente no ve datos de otro
