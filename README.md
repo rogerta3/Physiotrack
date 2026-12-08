@@ -6,6 +6,9 @@ el cambio le llega al paciente sin que nadie reenvíe nada.
 
 HTML, CSS y JavaScript puro sobre Supabase. Sin frameworks ni dependencias.
 
+**¿Retomando el proyecto?** `docs/07-por-donde-seguir.md` dice qué toca ahora y
+en qué orden.
+
 ## Dónde está publicado
 
 | | |

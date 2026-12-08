@@ -2,6 +2,9 @@
 
 Última actualización: 8 de diciembre de 2026.
 
+> **Si vuelves después de unos días, empieza por `07-por-donde-seguir.md`.**
+> Dice qué hacer y en qué orden. Este archivo cuenta cómo hemos llegado aquí.
+
 ## Resumen
 
 El circuito completo funciona **contra el Supabase real**, verificado el 8 de
