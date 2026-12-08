@@ -67,10 +67,21 @@ navegador no guarda nada» y «El panel no sabe lo que no le ha llegado».
 
 ### El arreglo de la pérdida de sesiones está sin publicar
 
-Lo de arriba está hecho en los archivos del ordenador de Roger, pero **sin
-subir a GitHub**. La dirección publicada —la que ya usan dos personas— sigue
-sirviendo la versión con el fallo. Hasta que se suba, lo de arriba no protege a
-nadie. Es un `commit` y un `push`, nada más.
+Lo de arriba está escrito y commiteado en la rama `arreglo-perdida-sesiones`,
+pero **no está en `main` ni publicado**. La dirección publicada —la que ya usan
+dos personas— sigue sirviendo la versión con el fallo, a propósito: no se
+publica hasta comprobarlo.
+
+Falta, por este orden:
+
+1. **Las dos pruebas contra el Supabase real** que no se pudieron hacer el 8 de
+   diciembre por no tener un paciente vivo: un envío bueno de punta a punta, y
+   un rechazo del servidor provocado a propósito para ver que la sesión no se
+   pierde. Cómo provocarlo está en la nota de traspaso (ver abajo).
+2. Fusionar la rama en `main` y subirla.
+
+Ya comprobado contra el Supabase real: el caso del **enlace caducado**, que
+antes perdía la sesión entera y ahora la conserva y avisa.
 
 ### PIN de acceso del paciente
 Hoy quien tenga el enlace entra. Para datos de salud reales hace falta un
