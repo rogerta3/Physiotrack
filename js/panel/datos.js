@@ -188,7 +188,17 @@ window.PanelDatos = (function () {
      `cuando` recibe:
        ses    sesiones ordenadas de la más reciente a la más antigua
        p      la fila del paciente
-       dias   días desde la última sesión (null si no ha entrenado nunca)
+       dias   días desde la última sesión RECIBIDA (null si no hay ninguna)
+
+     CUIDADO CON LOS TÍTULOS
+     El panel solo sabe de las sesiones que han llegado. Si el móvil del
+     paciente no ha podido enviarlas, aquí no están, y no hay forma de saber
+     desde este lado si no entrenó o si no llegó. Por eso los avisos dicen
+     «no ha llegado» y nunca «no ha entrenado»: lo segundo sería afirmar algo
+     que el panel no sabe, y con eso se decide la progresión de carga.
+
+     Una sesión que sube tarde llega con su fecha real (`realizada_en`), así
+     que estos avisos se corrigen solos en cuanto el dato entra.
      ======================================================================= */
 
   const REGLAS = [
@@ -216,15 +226,17 @@ window.PanelDatos = (function () {
     {
       id: 'inactivo',
       nivel: 'ambar',
-      titulo: 'Lleva días sin entrenar',
-      detalle: 'Más de cinco días desde la última sesión.',
+      titulo: 'Sin sesiones desde hace días',
+      detalle: 'Más de cinco días desde la última sesión recibida. Puede que ' +
+               'haya entrenado y su móvil no haya podido enviarlo.',
       cuando: function (ses, p, dias) { return dias !== null && dias > 5; }
     },
     {
       id: 'sin-empezar',
       nivel: 'ambar',
-      titulo: 'Todavía no ha empezado',
-      detalle: 'Dado de alta hace más de tres días y sin ninguna sesión.',
+      titulo: 'No ha llegado ninguna sesión',
+      detalle: 'Dado de alta hace más de tres días y sin ninguna sesión ' +
+               'recibida. Puede que no haya empezado o que no esté llegando.',
       cuando: function (ses, p, dias) {
         if (ses.length > 0) return false;
         const alta = new Date(p.creado_en);

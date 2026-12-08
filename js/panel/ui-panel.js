@@ -72,7 +72,9 @@ window.PUI = (function () {
   /* --------------------------- Fechas ----------------------------------- */
 
   function haceCuanto(iso) {
-    if (!iso) return 'nunca';
+    // «nada recibido» y no «nunca»: el panel solo sabe de lo que ha llegado,
+    // no de lo que el paciente haya hecho. Ver REGLAS en js/panel/datos.js.
+    if (!iso) return 'nada recibido';
     const dias = Math.floor((Date.now() - new Date(iso)) / 86400000);
     if (dias <= 0) return 'hoy';
     if (dias === 1) return 'ayer';

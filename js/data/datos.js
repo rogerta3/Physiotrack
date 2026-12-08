@@ -234,7 +234,8 @@ window.Datos = (function () {
       const hist = leer(K_LOCAL, []);
       hist.unshift(s);
       escribir(K_LOCAL, hist.slice(0, 200));
-      return { guardada: true, local: true };
+      avisarEnvio(s.idLocal, 'enviada');
+      return { guardada: true, local: true, idLocal: s.idLocal };
     }
 
     try {
@@ -242,11 +243,15 @@ window.Datos = (function () {
         p_codigo: codigo(),
         p_sesion: s
       });
-      return { guardada: true };
+      avisarEnvio(s.idLocal, 'enviada');
+      return { guardada: true, idLocal: s.idLocal };
     } catch (e) {
-      if (e.tipo === 'codigo') throw e;   // el código ya no vale: hay que avisar
-      encolar(s);
-      return { encolada: true, motivo: e.tipo };
+      // Se encola SIEMPRE, incluso con el código caducado: así la sesión
+      // sobrevive y subirá en cuanto el paciente abra un enlace válido.
+      encolar(s, e);
+      avisarEnvio(s.idLocal, 'pendiente', e.message);
+      if (e.tipo === 'codigo') throw e;   // además hay que avisar al paciente
+      return { encolada: true, motivo: e.tipo, idLocal: s.idLocal };
     }
   }
 
@@ -255,48 +260,137 @@ window.Datos = (function () {
   function cola()          { return leer(K_COLA, []); }
   function pendientes()    { return cola().length; }
 
-  function encolar(s) {
+  /** Las que el servidor no acepta. No se tiran: se pueden ver y reintentar. */
+  function apartadas()     { return leer(K_APARTADAS, []); }
+
+  /** Sesiones registradas que todavía no están en el servidor. */
+  function sinEntregar()   { return pendientes() + apartadas().length; }
+
+  function encolar(s, error) {
     const c = cola();
     // Si ya estaba encolada (reintento), se sustituye en lugar de duplicar.
     const i = c.findIndex(function (x) { return x.idLocal === s.idLocal; });
-    if (i >= 0) c[i] = s; else c.push(s);
-    escribir(K_COLA, c.slice(-50));
+
+    const entrada = Object.assign({}, s);
+    entrada.intentos    = (i >= 0 ? (c[i].intentos || 0) : 0);
+    entrada.encoladaEn  = (i >= 0 ? c[i].encoladaEn : null) || new Date().toISOString();
+    entrada.ultimoError = error ? (error.message || String(error)) : (entrada.ultimoError || null);
+
+    if (i >= 0) c[i] = entrada; else c.push(entrada);
+
+    // Si la cola se desborda, lo más viejo NO se tira: se aparta. Antes se
+    // perdía con un slice silencioso.
+    while (c.length > TOPE_COLA) apartar(c.shift(), 'La cola de pendientes se llenó');
+
+    escribir(K_COLA, c);
+  }
+
+  /**
+   * Saca una sesión de la cola y la guarda en la lista de apartadas, con el
+   * motivo. Es el único camino de salida de la cola que no es una subida.
+   */
+  function apartar(s, motivo) {
+    const a = apartadas();
+    const i = a.findIndex(function (x) { return x.idLocal === s.idLocal; });
+
+    const entrada = Object.assign({}, s, {
+      apartadaEn: new Date().toISOString(),
+      motivo:     motivo || s.ultimoError || 'El servidor no la aceptó'
+    });
+
+    if (i >= 0) a[i] = entrada; else a.push(entrada);
+
+    // Haría falta un fallo repetido cien veces para llegar aquí. Se deja el
+    // tope de todos modos: localStorage tiene un límite y reventarlo sería
+    // perderlo todo, no solo lo más viejo.
+    escribir(K_APARTADAS, a.slice(-TOPE_APARTADAS));
+    avisarEnvio(s.idLocal, 'apartada', entrada.motivo);
+  }
+
+  /** Devuelve las apartadas a la cola para volver a intentarlo. */
+  function reintentarApartadas() {
+    const a = apartadas();
+    if (!a.length) return 0;
+
+    a.forEach(function (s) {
+      const limpia = Object.assign({}, s);
+      delete limpia.apartadaEn;
+      delete limpia.motivo;
+      limpia.intentos = 0;            // vuelve a tener sus cinco oportunidades
+      encolar(limpia);
+      avisarEnvio(limpia.idLocal, 'pendiente', '');
+    });
+
+    escribir(K_APARTADAS, []);
+    return a.length;
   }
 
   /**
    * Intenta subir todo lo pendiente. Se puede llamar sin miedo: si no hay
    * red, no hace nada y lo deja para la próxima.
-   * @returns {Promise<{subidas:number, quedan:number}>}
+   *
+   * Tres clases de fallo, tres reacciones distintas:
+   *
+   *   'red'      no hay cobertura o el servidor no responde. Se corta aquí:
+   *              las demás tampoco van a subir. No gasta intentos, porque la
+   *              sesión no tiene ninguna culpa.
+   *   'codigo'   el enlace ya no vale. Igual: se corta y no gasta intentos.
+   *              En cuanto el fisio mande un enlace nuevo, subirá todo.
+   *   servidor   el servidor rechaza ESTA sesión. Se le anota el intento y se
+   *              sigue con las demás, para que no atasque la cola. A los
+   *              MAX_INTENTOS se aparta con su motivo. Nunca se tira.
+   *
+   * @returns {Promise<{subidas:number, quedan:number, apartadas:number, cortada:string|null}>}
    */
   async function sincronizar() {
-    if (modo() !== 'remoto' || !codigo()) return { subidas: 0, quedan: 0 };
+    const nada = { subidas: 0, quedan: pendientes(), apartadas: 0, cortada: null };
+    if (modo() !== 'remoto' || !codigo()) return nada;
 
-    let c = cola();
-    if (!c.length) return { subidas: 0, quedan: 0 };
+    const c = cola();
+    if (!c.length) return { subidas: 0, quedan: 0, apartadas: 0, cortada: null };
 
-    let subidas = 0;
-    const fallidas = [];
+    let subidas   = 0;
+    let apartadasN = 0;
+    const quedan  = [];          // siguen en la cola al terminar
 
-    for (const s of c) {
+    for (let i = 0; i < c.length; i++) {
+      const s = c[i];
+
       try {
         await RPC.llamar('paciente_guardar_sesion', { p_codigo: codigo(), p_sesion: s });
         subidas++;
+        avisarEnvio(s.idLocal, 'enviada');
+        continue;
       } catch (e) {
-        if (e.tipo === 'red') {
-          // Se corta: si no hay red, las demás tampoco van a subir.
-          fallidas.push(s);
-          const resto = c.slice(c.indexOf(s) + 1);
-          escribir(K_COLA, fallidas.concat(resto));
-          return { subidas: subidas, quedan: fallidas.length + resto.length };
+        if (e.tipo === 'red' || e.tipo === 'codigo' || e.tipo === 'sin-config') {
+          // No es cosa de esta sesión: se guarda la cola tal cual y se corta.
+          const resto = quedan.concat(c.slice(i));
+          escribir(K_COLA, resto);
+          return {
+            subidas: subidas, quedan: resto.length,
+            apartadas: apartadasN, cortada: e.tipo
+          };
         }
-        // Error del servidor con esta sesión concreta: se descarta para no
-        // bloquear la cola para siempre.
-        console.warn('[Datos] Sesión descartada al sincronizar:', e.message);
+
+        // El servidor rechaza esta sesión concreta.
+        s.intentos    = (s.intentos || 0) + 1;
+        s.ultimoError = e.message || 'El servidor la rechazó';
+
+        if (s.intentos >= MAX_INTENTOS) {
+          apartar(s, s.ultimoError);
+          apartadasN++;
+        } else {
+          quedan.push(s);
+          avisarEnvio(s.idLocal, 'pendiente', s.ultimoError);
+        }
       }
     }
 
-    escribir(K_COLA, fallidas);
-    return { subidas: subidas, quedan: fallidas.length };
+    escribir(K_COLA, quedan);
+    return {
+      subidas: subidas, quedan: quedan.length,
+      apartadas: apartadasN, cortada: null
+    };
   }
 
   /** Arranca el reintento periódico y el que salta al recuperar la red. */
@@ -307,8 +401,17 @@ window.Datos = (function () {
       sincronizar().then(function (r) {
         if (r.subidas > 0 && window.UI && UI.toast) {
           UI.toast(r.subidas === 1
-            ? 'Se ha subido 1 sesión pendiente'
-            : 'Se han subido ' + r.subidas + ' sesiones pendientes');
+            ? 'Se ha enviado 1 sesión a tu fisioterapeuta'
+            : 'Se han enviado ' + r.subidas + ' sesiones a tu fisioterapeuta');
+        }
+        // Las apartadas ya avisan por su cuenta (avisarEnvio), pero el toast
+        // es lo único que el paciente ve si no está mirando el historial.
+        if (r.apartadas > 0 && window.UI && UI.toast) {
+          setTimeout(function () {
+            UI.toast(r.apartadas === 1
+              ? 'Una sesión no se ha podido enviar'
+              : r.apartadas + ' sesiones no se han podido enviar', 'alert');
+          }, r.subidas > 0 ? 2800 : 0);
         }
       }).catch(function () {});
     };
@@ -370,6 +473,10 @@ window.Datos = (function () {
     marcarNota: marcarNota,
     sincronizar: sincronizar,
     pendientes: pendientes,
+    apartadas: apartadas,
+    sinEntregar: sinEntregar,
+    reintentarApartadas: reintentarApartadas,
+    alCambiarEnvio: alCambiarEnvio,
     vigilarRed: vigilarRed
   };
 })();

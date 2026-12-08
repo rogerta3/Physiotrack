@@ -420,8 +420,12 @@ window.Vistas.entreno = (function () {
         '<div>' +
           '<div class="gate__icon gate__icon--done">' + UI.icon('sparkle') + '</div>' +
           '<h1>Bien hecho</h1>' +
-          '<p class="lead mt-2">Sesión guardada en este dispositivo. ' +
-            'Tu fisioterapeuta podrá verla en la pantalla de Progreso.</p>' +
+        '</div>' +
+
+        // Estado real del envío, no un «guardado» a secas. Se actualiza en su
+        // sitio en cuanto el servidor contesta: ver alCambiarEstadoEnvio.
+        '<div data-envio-gate="' + UI.esc(S.idLocal || '') + '">' +
+          envioHTML(Store.estadoEnvio(S.idLocal)) +
         '</div>' +
 
         '<div class="specs">' + datos.join('') + '</div>' +
@@ -440,6 +444,56 @@ window.Vistas.entreno = (function () {
             UI.icon('home') + 'Volver al inicio</a>' +
         '</div>' +
       '</div>';
+  }
+
+  /* --------------------------- Estado de envío ------------------------- */
+
+  /**
+   * El cartel que dice si la sesión ha llegado al fisio.
+   *
+   * La diferencia importa: «guardada» solo significa que está en este móvil.
+   * Mientras no se confirme, el fisio no la ve, y él decide la progresión de
+   * carga con lo que ve.
+   *
+   * @param {{envio:string, motivo:string}} e
+   */
+  function envioHTML(e) {
+    const envio = (e && e.envio) || 'pendiente';
+
+    if (envio === 'enviada') {
+      return '<div class="note">' + UI.icon('check-circle') +
+        '<span><strong>Enviada a tu fisioterapeuta.</strong> ' +
+        'Ya la puede ver.</span></div>';
+    }
+
+    if (envio === 'apartada') {
+      return '<div class="note note--warn">' + UI.icon('alert') +
+        '<span><strong>Guardada, pero no ha llegado a tu fisioterapeuta.</strong> ' +
+        'No se ha perdido: está en la pantalla de Progreso y puedes reintentarlo ' +
+        'desde ahí. Si sigue sin salir, dile que no le ha llegado.</span></div>';
+    }
+
+    // Pendiente. Es lo normal mientras el servidor contesta o si no hay red.
+    return '<div class="note note--plain">' + UI.icon('clock') +
+      '<span><strong>Guardada en este dispositivo.</strong> ' +
+      'Se está enviando a tu fisioterapeuta; si no hay cobertura, se enviará sola ' +
+      'en cuanto vuelvas a tener conexión.</span></div>';
+  }
+
+  /**
+   * Repinta solo el cartel de estado cuando el servidor contesta.
+   *
+   * Se actualiza el trozo y no la pantalla entera a propósito: repintar
+   * borraría el resumen debajo de las manos del paciente.
+   */
+  function alCambiarEstadoEnvio(idLocal, envio, motivo) {
+    const caja = document.querySelector('[data-envio-gate]');
+    if (!caja || caja.getAttribute('data-envio-gate') !== idLocal) return;
+    caja.innerHTML = envioHTML({ envio: envio, motivo: motivo });
+  }
+
+  if (window.Datos && Datos.alCambiarEnvio) {
+    Datos.alCambiarEnvio(alCambiarEstadoEnvio);
   }
 
   function salirBtn() {
@@ -619,7 +673,7 @@ window.Vistas.entreno = (function () {
       S.series[ultimo.id] = Math.max(0, S.serie - 1);
     }
 
-    const ok = Store.guardarSesion({
+    const r = Store.guardarSesion({
       faseId:      S.faseId,
       faseNombre:  S.faseNombre,
       hechos:      S.hechos,
@@ -635,11 +689,17 @@ window.Vistas.entreno = (function () {
       duracionSeg: Math.round((Date.now() - S.inicio) / 1000)
     });
 
+    // El id viaja a la pantalla final para poder actualizar el estado de
+    // envío en su sitio cuando el servidor contesta, sin repintar la pantalla
+    // entera debajo del paciente.
+    S.idLocal = r.idLocal;
     S.etapa = 'fin';
     document.body.classList.remove('is-training');
     repintar();
 
-    UI.toast(ok ? 'Sesión guardada' : 'Guardada solo en esta pestaña', ok ? 'check-circle' : 'alert');
+    if (!r.ok) {
+      UI.toast('Guardada solo en esta pestaña', 'alert');
+    }
   }
 
   function confirmarSalir() {
