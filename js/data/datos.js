@@ -15,6 +15,22 @@
    red. Las sesiones que no se puedan subir quedan en una cola y suben solas
    cuando vuelve la conexión. Cada una lleva un identificador propio para que
    reintentar no duplique nada.
+
+   NADA SE DESCARTA
+   Antes, si el servidor rechazaba una sesión de la cola, se tiraba para que no
+   bloqueara a las demás: el paciente creía haber registrado su entreno y el
+   fisio veía «no ha entrenado». Eso no es un dato que falta, es un dato
+   equivocado, y con él se decide la progresión de carga.
+
+   Ahora una sesión solo sale de la cola de dos maneras:
+
+     - Subida al servidor. Se avisa a quien escuche con estado 'enviada'.
+     - Apartada, tras varios intentos fallidos con el mismo error del
+       servidor, a la lista de APARTADAS, que conserva la sesión entera y el
+       motivo. Desde ahí se puede reintentar o exportar, y sigue contando
+       como no entregada de cara al paciente.
+
+   Quien tenga que pintar el estado se apunta con alCambiarEnvio().
    =========================================================================== */
 
 window.Datos = (function () {
@@ -23,9 +39,37 @@ window.Datos = (function () {
   const K_CACHE    = 'pt.cache.programa';
   const K_PACIENTE = 'pt.cache.paciente';
   const K_COLA     = 'pt.cola';
+  const K_APARTADAS = 'pt.apartadas';       // las que el servidor no acepta
   const K_LOCAL    = 'pt.local.sesiones';   // historial del modo local
 
+  /* Intentos con error del servidor antes de apartar una sesión. Con el
+     reintento cada 30 s son unos dos minutos y medio insistiendo: suficiente
+     para un fallo pasajero, poco para dejar la cola atascada. */
+  const MAX_INTENTOS = 5;
+
+  const TOPE_COLA      = 50;
+  const TOPE_APARTADAS = 100;
+
   let reloj = null;
+
+  /* Quien quiera pintar el estado de envío se apunta aquí. */
+  const observadores = [];
+
+  /**
+   * Avisa de un cambio de estado de una sesión.
+   * @param {string} idLocal
+   * @param {string} estado   'enviada' | 'pendiente' | 'apartada'
+   * @param {string} [motivo] texto del error, cuando lo hay
+   */
+  function avisarEnvio(idLocal, estado, motivo) {
+    observadores.forEach(function (fn) {
+      try { fn(idLocal, estado, motivo || ''); } catch (e) { /* un oyente roto no rompe la subida */ }
+    });
+  }
+
+  function alCambiarEnvio(fn) {
+    if (typeof fn === 'function') observadores.push(fn);
+  }
 
   /* ====================== Utilidades de almacenamiento ================== */
 
@@ -163,8 +207,19 @@ window.Datos = (function () {
   /* ====================== Guardar sesión ================================ */
 
   /**
-   * Guarda una sesión. Si no hay red, la encola y sube sola más tarde.
-   * @returns {Promise<Object>} { guardada: true } o { encolada: true }
+   * Guarda una sesión. Si no se puede subir, la encola y sube sola más tarde.
+   *
+   * Siempre devuelve (o lanza) algo que dice qué ha pasado de verdad, porque
+   * quien llama tiene que poder enseñárselo al paciente:
+   *
+   *   { guardada: true, idLocal }              llegó al servidor
+   *   { encolada: true, idLocal, motivo }      no llegó, queda en la cola
+   *   lanza e.tipo === 'codigo'                el código ya no vale
+   *
+   * Incluso cuando lanza, la sesión queda encolada: un enlace caducado no es
+   * motivo para perder el entreno de nadie.
+   *
+   * @returns {Promise<Object>}
    */
   async function guardarSesion(sesion) {
     const s = Object.assign({}, sesion);

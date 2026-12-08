@@ -151,7 +151,8 @@ Más el alta de paciente con generación de enlace y botón de WhatsApp.
 - [x] Borrar los datos de prueba (el paciente de pruebas se borró por SQL:
       el panel no tiene borrado real, solo «dar de baja»)
 - [x] Publicar la app en GitHub Pages
-- [ ] Probar el enlace publicado desde el móvil de otra persona
+- [x] Probar el enlace publicado desde el dispositivo de otra persona: entra y
+      el sistema le reconoce como su paciente (9 de diciembre de 2026)
 - [ ] Recorrer el circuito completo contra el servidor real
 - [ ] Subir a GitHub y publicar con GitHub Pages
 - [ ] Comprobar en el servidor real que un paciente no ve datos de otro
