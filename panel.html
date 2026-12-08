@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#157F73" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D1716" media="(prefers-color-scheme: dark)">
+<title>PhysioTrack · Panel</title>
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230C4F47'/><path d='M10 16h3l2-5 2 10 2-5h3' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/screens.css">
+<link rel="stylesheet" href="css/panel.css">
+</head>
+<body class="panel">
+
+<!-- Mismo sprite de iconos que la app del paciente, más los propios del panel -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h3.5l2.5-7 3 14 2.5-7H21"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/><path d="M9.5 21v-6h5v6"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2"/><circle cx="3.5" cy="12" r="1.2"/><circle cx="3.5" cy="18" r="1.2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.5v15l13-7.5z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5 9 17l10.5-10.5"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.8 2.8L16.2 9.6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3.5 2"/></symbol>
+    <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 10.5v3l2 1.5M9 2.5h6M12 2.5v3.5"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 2l3.5 3.5L17 9"/><path d="M20.5 5.5H7A3.5 3.5 0 0 0 3.5 9v1"/><path d="M7 22l-3.5-3.5L7 15"/><path d="M3.5 18.5H17a3.5 3.5 0 0 0 3.5-3.5v-1"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.3"/></symbol>
+    <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M3 9v6M6.5 7v10M17.5 7v10M21 9v6M6.5 12h11"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 8.5c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-1.5 5 0"/><path d="M2 15.5c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-1.5 5 0"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2 12h2.5M19.5 12H22M4.2 19.8 6 18M18 6l1.8-1.8"/></symbol>
+    <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="6" r="3"/><path d="M12 9v6M12 15l-3.5 6M12 15l3.5 6M7 11.5h10"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M4 20c0-9 6-15 16-15 0 10-6 15-16 15z"/><path d="M4 20c3.5-5.5 7.5-8.5 12-10"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5M12 17.6v.2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.8v.2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6l-8-3z"/><path d="M9 12l2.2 2.2L15.5 10"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 15.5 16 11l-9 8.5"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11"/><path d="M7.5 10 12 14.5 16.5 10"/><path d="M4 18.5v1a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3.5 6.5h17M9 6.5V4.2a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2.3"/><path d="M5.5 6.5 6.4 20a1 1 0 0 0 1 .9h9.2a1 1 0 0 0 1-.9l.9-13.5"/><path d="M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 22c4 0 6.5-2.6 6.5-6 0-4.5-4.5-6-4-11-3 1.5-5.5 4.5-5.5 7 0 1.5.5 2.5.5 2.5S8 13 7 13c-1.5 0-1.5 2-1.5 3 0 3.4 2.5 6 6.5 6z"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2.5 2.5 7.5 12 12.5l9.5-5L12 2.5z"/><path d="m2.5 12.5 9.5 5 9.5-5"/><path d="m2.5 17 9.5 5 9.5-5"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2.5 14 9l6.5 2-6.5 2-2 6.5-2-6.5L3.5 11 10 9l2-6.5z"/></symbol>
+    <symbol id="i-tool" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 1 5.5 5.2l-8 8a3 3 0 0 1-4.2-4.2l8-8z"/><path d="M4 4l4 4"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5v14l10-7-10-7z"/><path d="M19 5v14"/></symbol>
+    <symbol id="i-trending" viewBox="0 0 24 24"><path d="M3 17 9.5 10.5l4 4L21 7"/><path d="M15 7h6v6"/></symbol>
+    <symbol id="i-trending-down" viewBox="0 0 24 24"><path d="M3 7l6.5 6.5 4-4L21 17"/><path d="M15 17h6v-6"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M21 12.5V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6.5"/><path d="M3 12.5 6 4.5h12l3 8"/><path d="M8.5 12.5h7a3.5 3.5 0 0 1-7 0z"/></symbol>
+
+    <!-- Propios del panel -->
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0"/><path d="M16.5 5.2a3.4 3.4 0 0 1 0 5.6"/><path d="M18 14.6a6.5 6.5 0 0 1 3.5 5.9"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13.5a4 4 0 0 0 5.7.4l3-3a4 4 0 0 0-5.7-5.7L11.3 7"/><path d="M14 10.5a4 4 0 0 0-5.7-.4l-3 3a4 4 0 0 0 5.7 5.7L12.7 17"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M5.5 15.5h-1a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M9.5 6a9.6 9.6 0 0 1 2.5-.3c6.4 0 10 6.3 10 6.3a16 16 0 0 1-2.8 3.5"/><path d="M6.3 7.8A16 16 0 0 0 2 12s3.6 6.5 10 6.5a9.6 9.6 0 0 0 3.6-.7"/><path d="M10 10a2.8 2.8 0 0 0 4 4"/><path d="M3 3l18 18"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4.5h3.5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H15"/><path d="M11 8l-4 4 4 4"/><path d="M7 12h9"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15.5H5.5A1.5 1.5 0 0 0 4 20V4.5z"/><path d="M4 18.5A1.5 1.5 0 0 1 5.5 17H19"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M19.5 20.5h-15a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1H16l4.5 4.5v11.5a1 1 0 0 1-1 1z"/><path d="M7.5 3.5v5h7v-5M7.5 20.5v-6h9v6"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M20.5 15a2 2 0 0 1-2 2H8l-4.5 3.5V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v10z"/></symbol>
+  </defs>
+</svg>
+
+<nav class="pnav" id="pnav" hidden>
+  <a class="pnav__brand" href="#/pacientes">
+    <svg class="icon"><use href="#i-pulse"/></svg>
+    <span>PhysioTrack</span>
+  </a>
+  <div class="pnav__links">
+    <a class="pnav__item" href="#/pacientes" data-nav="pacientes">
+      <svg class="icon"><use href="#i-users"/></svg><span>Pacientes</span></a>
+    <a class="pnav__item" href="#/biblioteca" data-nav="biblioteca">
+      <svg class="icon"><use href="#i-book"/></svg><span>Biblioteca</span></a>
+  </div>
+  <button class="icon-btn" id="btn-salir" title="Cerrar sesión" aria-label="Cerrar sesión">
+    <svg class="icon"><use href="#i-logout"/></svg>
+  </button>
+</nav>
+
+<main id="app" class="pshell" role="main"></main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/config.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/panel/api.js"></script>
+<script src="js/panel/datos.js"></script>
+<script src="js/panel/ui-panel.js"></script>
+<script src="js/panel/views/acceso.js"></script>
+<script src="js/panel/views/pacientes.js"></script>
+<script src="js/panel/views/ficha.js"></script>
+<script src="js/panel/views/biblioteca.js"></script>
+<script src="js/panel/views/editor.js"></script>
+<script src="js/panel/app.js"></script>
+</body>
+</html>

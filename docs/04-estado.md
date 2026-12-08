@@ -1,0 +1,277 @@
+# Estado del proyecto
+
+Última actualización: 7 de diciembre de 2026.
+
+## Resumen
+
+El circuito completo funciona **contra el Supabase real**, verificado el 8 de
+diciembre de 2026 de punta a punta: el fisio crea paciente y rutina, el paciente
+abre su enlace y guarda una sesión, y el fisio la ve en su panel sin pedir nada.
+Son los tres primeros criterios de éxito de `01-vision.md`.
+
+Dos cosas que conviene no perder de vista al leer eso:
+
+- **El enlace del paciente todavía no se puede enviar a nadie.** Es una ruta
+  local (`file:///C:/...`). Mientras la app no esté publicada, el producto no
+  funciona fuera del ordenador donde está la carpeta.
+- **La app puede perder sesiones diciendo que las ha guardado.** Ver «Pérdida
+  silenciosa de sesiones» en `06-pendientes.md`. Es bloqueante para pacientes
+  reales, por delante del PIN.
+
+| Parte | Estado |
+|---|---|
+| Esquema de base de datos | Hecho y verificado |
+| Funciones de acceso del paciente | Hecho y verificado |
+| App del paciente conectada | Hecho y verificado |
+| Funcionamiento sin cobertura | Hecho y verificado |
+| Panel del fisio (5 pantallas) | Hecho y verificado |
+| Motor de reglas / banderas | Hecho (6 reglas) y verificado |
+| Visibilidad configurable | Hecho y verificado |
+| Esquema cargado en el Supabase real | Hecho y comprobado |
+| Funciones del paciente en el Supabase real | Hecho y comprobado |
+| **Circuito completo contra el Supabase real** | **Pendiente** |
+| Publicación en GitHub Pages | Pendiente |
+| PIN de acceso del paciente | Pendiente (necesario antes de pacientes reales) |
+
+## Importante sobre lo «verificado»
+
+Todo lo marcado como verificado lo está **contra una imitación de la API de
+Supabase** (`test/falso-supabase.py`) que habla el mismo protocolo y ejecuta el
+esquema real sobre un PostgreSQL 16 local, respetando los roles `anon` y
+`authenticated`.
+
+Eso cubre la lógica, los permisos y la interfaz. **No cubre** lo que solo se ve
+contra el servicio real: confirmación de correo al registrarse, caducidad real
+de los tokens, límites de cadencia y latencia de red.
+
+## Qué se ha comprobado ya en el Supabase real
+
+El 7 de diciembre de 2026, preguntando a la API con la clave pública (que es
+exactamente lo que tendría cualquiera que leyera el código de la app):
+
+- Las **nueve tablas existen y están cerradas** al rol anónimo. Las nueve
+  responden `42501 permission denied`. Una tabla inventada responde distinto
+  (`PGRST205`), así que la comprobación distingue de verdad entre «no existe» y
+  «existe pero está cerrada».
+- Las **seis funciones del paciente responden**, y con un código inválido cortan
+  con `P0002 Código no válido`, que es el error que la app espera.
+- **`pac_resolver` está cerrada**: `42501 permission denied for function`. Es la
+  función interna que traduce código → paciente y no debe quedar expuesta.
+- Repetido **después** de conceder los permisos al fisio (sección 9 de
+  `01-esquema.sql`): las nueve tablas siguen cerradas al público, tanto para
+  leer como para escribir. Dar permiso al rol `authenticated` no abrió nada al
+  rol `anon`.
+
+### Con dos pacientes de prueba dentro (8 de diciembre de 2026)
+
+Creados desde el panel contra el Supabase real, con rutinas distintas, y
+atacados desde fuera con la clave pública:
+
+- **Cada código devuelve su paciente y solo el suyo.** Nombre, rutina y
+  visibilidad correctos en ambos.
+- **Un paciente no puede escribir en la rutina de otro.** Se intentó guardar una
+  sesión del paciente A pasando la fase del paciente B: la sesión se guardó en A
+  sin la fase ajena, el historial de B siguió vacío, y el detalle por ejercicio
+  quedó en cero porque el ejercicio tampoco era suyo.
+- **La visibilidad se aplica en la base.** El paciente A tiene la gráfica de
+  dolor apagada: se enviaron `evaPre` y `evaPost` al guardar y el historial los
+  devuelve nulos. El dato no sale del servidor.
+- **No se escapa nada de más**: ni `notas_privadas`, ni identificadores
+  internos, ni el código del otro paciente.
+- **No hay inyección SQL** por el código de acceso: `%`, `OR 1=1` y
+  `' or ''='` se rechazan. Minúsculas y espacios sí entran, y es intencionado
+  (`upper(trim())`), para que el paciente no pelee con el enlace.
+
+### El circuito completo, desde la app del paciente
+
+El paciente abrió su enlace en el navegador, hizo la sesión y la guardó: llegó
+al servidor con el detalle por ejercicio incluido (`hechos: 1`). Las seis
+funciones, la app del paciente y el panel trabajan sobre el mismo Supabase.
+
+**Un intento anterior no llegó**, y la app dijo «guardado» igualmente. No quedó
+determinado si se perdió por hacerse en una ventana de incógnito que se cerró
+—el incógnito borra el almacenamiento local al cerrarse, y con él la cola de
+pendientes— o por un fallo de envío. Lo que sí quedó claro es que la app no
+distingue una cosa de otra de cara al paciente: ver «Pérdida silenciosa de
+sesiones» en `06-pendientes.md`.
+
+**Tampoco se probó `paciente_marcar_nota` con una nota ajena**, porque no había
+notas creadas. La función filtra por `paciente_id`, pero no está verificado.
+
+## Qué está hecho
+
+### Base de datos
+9 tablas, políticas de seguridad por fila para el fisio, seis funciones
+`SECURITY DEFINER` para el paciente. Esquema multi-fisio desde el principio.
+Script idempotente, sin un solo `DROP`, que no toca el esquema `auth` ni
+modifica permisos fuera de sus propias tablas.
+
+### App del paciente (`index.html`)
+Las cinco pantallas originales, ahora conectadas: bienvenida, listado de
+ejercicios, ficha individual, modo entreno paso a paso con temporizador de
+isométricos, y progreso.
+
+Entra por enlace con código, sin registro. Carga la rutina del servidor, guarda
+las sesiones allí, funciona sin cobertura y sincroniza al volver la red. Respeta
+los interruptores de visibilidad.
+
+Registra: ejercicios hechos y omitidos, series completadas, EVA antes y después,
+RPE, molestia por ejercicio, sueño y fatiga (plegados, opcionales) y comentario.
+
+### Panel del fisio (`panel.html`)
+Cuenta con correo y contraseña. Cinco pantallas:
+
+1. **Pacientes** — tarjetas con la curva de dolor dibujada, sesiones, última
+   entrada y el aviso más importante. Los que piden atención van primero.
+2. **Ficha** — avisos, evolución del EVA con tendencia, historial sesión a
+   sesión con el detalle por ejercicio, notas.
+3. **Biblioteca** — ejercicios reutilizables con pasos, precauciones,
+   progresiones y regresiones.
+4. **Editor de rutina** — biblioteca a la izquierda, fases del paciente a la
+   derecha; la dosificación se guarda sola al escribir.
+5. **Visibilidad** — interruptores por bloque dentro de la ficha.
+
+Más el alta de paciente con generación de enlace y botón de WhatsApp.
+
+## Qué falta
+
+### Antes de dar por cerrada la noche
+- [x] Ejecutar `sql/01` y `sql/02` en el Supabase real
+- [x] Crear la cuenta de fisio desde el panel y entrar
+- [x] Comprobar que el perfil de fisio se creó en la tabla `fisios`
+- [x] Crear pacientes y rutinas desde el panel contra el servidor real
+- [x] Comprobar en el servidor real que un paciente no ve datos de otro
+- [x] Recorrer el circuito desde la app del paciente en un navegador
+- [x] El fisio ve la sesión en su panel sin pedir nada
+- [ ] Cambiar la rutina y comprobar que el paciente ve el cambio
+- [ ] Borrar los pacientes de prueba y sus sesiones
+- [ ] Publicar la app: hoy el enlace del paciente es una ruta local y no se
+      le puede enviar a nadie
+- [ ] Recorrer el circuito completo contra el servidor real
+- [ ] Subir a GitHub y publicar con GitHub Pages
+- [ ] Comprobar en el servidor real que un paciente no ve datos de otro
+
+### Antes de usarlo con pacientes reales
+- [ ] PIN de 4 dígitos además del enlace
+- [ ] Consentimiento explícito, DPA con Supabase, política de privacidad
+- [ ] Confirmar que el proyecto está en región de la UE
+
+### Más adelante
+Ver `06-pendientes.md`.
+
+## Cómo volver a verificar
+
+```bash
+./test/levantar.sh
+
+# Seguridad del esquema (29 comprobaciones)
+su pgtest -c "psql -h /tmp/pgsock -p 5433 -U postgres -d pt_app -f test/test-seguridad.sql"
+
+# Circuito completo fisio ↔ paciente
+python3 -I test/verify-panel.py
+
+# App del paciente a fondo
+python3 -I test/verify-physiotrack.py
+```
+
+Las capturas quedan en `test/capturas/`.
+
+## Fallos encontrados por las pruebas
+
+Vale la pena dejarlos anotados, porque los tres habrían aparecido con pacientes
+dentro:
+
+**Un enlace nuevo con la app abierta no hacía nada.** El navegador no recarga
+cuando solo cambia la parte final de la dirección, así que la app ignoraba el
+código nuevo. Si el fisio mandaba un enlace regenerado, el paciente seguía en el
+anterior. Arreglado en `js/router.js`.
+
+**La visibilidad se quedaba en caché.** Al apagar la gráfica de dolor de alguien
+con la app abierta, seguía viéndola hasta cerrarla del todo. Arreglado: ahora se
+refresca al vuelo (`js/data/datos.js`, `refrescarPaciente`).
+
+**Faltaba el permiso para crear el perfil del fisio.** Apareció al quitar el
+disparador sobre `auth.users`: el panel no habría podido crear el perfil y el
+primer arranque habría fallado. Arreglado con la política `fisio_crea_su_perfil`.
+
+## El fallo que las pruebas NO encontraron
+
+Vale la pena aparte, porque es el único que llegó al Supabase real pasando por
+delante de las 29 comprobaciones en verde.
+
+**El esquema no le daba ningún permiso al fisioterapeuta.** `01-esquema.sql`
+cerraba las nueve tablas al rol anónimo pero nunca se las abría al rol
+`authenticated`. Al entrar al panel, la primera pantalla fallaba con
+`permission denied`.
+
+**Por qué no saltó en las pruebas.** La imitación (`test/00-simular-supabase.sql`)
+concedía esos permisos a mano justo antes de cargar el esquema, dando por hecho
+que Supabase hace lo mismo. Con los permisos ya puestos por otro, que el script
+no los pusiera daba igual: todo pasaba.
+
+**Arreglado en dos sitios**, y el segundo importa más que el primero:
+
+- `01-esquema.sql`, sección 9: los permisos, escritos y explicados, para que el
+  script se baste solo y no dependa de cómo venga configurado el proyecto.
+- `test/00-simular-supabase.sql`: la imitación ya no se los regala al fisio.
+  Ahora se pone en el peor caso de cada lado — a `anon` le da permisos a
+  propósito, para que el `revoke` tenga algo que quitar; a `authenticated` no
+  le da nada, para que tenga que concedérselos el script.
+
+**La lección.** Una imitación más permisiva que la realidad no es una prueba,
+es un tranquilizante: pasa en verde mientras la aplicación está rota. Cuando
+algo se simule, el simulacro tiene que ser *más* estricto que el original, o al
+menos igual. Nunca más generoso.
+
+## El fallo que escondió al anterior
+
+El de arriba costó una tarde entera en vez de diez minutos por culpa de este
+otro, que lo tapaba.
+
+**El panel no decía lo suficiente para diagnosticar.** El cartel de error
+mostraba `permission denied for table pacientes` y nada más. Con eso no se
+distingue si falta un `grant` en el esquema o si el token no vale, que son
+problemas distintos y se arreglan en sitios distintos.
+
+Además, `js/panel/api.js` trataba cualquier `401` como sesión caducada: borraba
+la sesión y devolvía al fisio al login. Ante un problema de permisos eso
+produce un bucle —entrar, fallar, volver al login— cuyo síntoma, «no puedo
+entrar», apunta a la cuenta, que es justo donde no está el problema.
+
+**Lo que se vio de verdad al añadir el código al mensaje:** el error llegaba
+como `HTTP 403, código 42501`, no como `401`. Es decir, la sesión era válida y
+el panel se presentaba correctamente; lo que faltaba era el permiso. La primera
+versión de esta nota decía que el error llegaba como `401` y **era inexacta**:
+PostgREST usa `401` cuando no reconoce al usuario y `403` cuando lo reconoce
+pero no le autoriza.
+
+**Arreglado** en `js/panel/api.js`: el mensaje de error lleva siempre el código
+HTTP y el de PostgreSQL, y la decisión de borrar la sesión se toma mirando el
+código `42501`, no el estado HTTP.
+
+**Dos lecciones, y la segunda es la cara.**
+
+*Un error debe decir dónde mirar.* Añadir `(HTTP 403, código 42501)` al cartel
+convirtió un diagnóstico a ciegas en uno de dos minutos, y se puede leer desde
+una captura de pantalla sin abrir la consola del navegador.
+
+*Mirar el inventario no es probar la cerradura.* Se consultó
+`information_schema.role_table_grants`, que listaba `authenticated` en las nueve
+tablas, y se dio por hecho que los permisos estaban puestos. No lo estaban. La
+comprobación buena es `has_table_privilege('authenticated','public.X','SELECT')`,
+que es la misma que hace la base al decidir si deja leer. Entre una lista que
+describe y una función que decide, hay que preguntarle a la que decide.
+
+```sql
+-- Así se comprueba de verdad:
+select t as tabla,
+       has_table_privilege('authenticated','public.'||t,'SELECT') as puede_leer
+from unnest(array['fisios','pacientes','ejercicios','programas','fases',
+                  'fase_ejercicios','sesiones','sesion_ejercicios','notas']) as t;
+```
+
+**Un cabo suelto honesto:** no quedó determinado por qué los `grant` del primer
+intento no llegaron a aplicarse pese a que la lista los mostraba. Una
+posibilidad es que el editor SQL de Supabase ejecute solo el texto seleccionado
+cuando hay una selección activa. Volver a ejecutarlos y comprobarlos en la misma
+consulta lo resolvió.

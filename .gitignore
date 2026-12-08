@@ -1,0 +1,12 @@
+# Capturas que generan las pruebas
+test/capturas/
+
+# Sistema
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+
+# Editores
+.vscode/
+.idea/
