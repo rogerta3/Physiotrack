@@ -1,7 +1,7 @@
 # Por dónde seguir
 
-Escrito al cerrar el 8 de diciembre de 2026, para poder retomarlo sin acordarse
-de nada. Lo de arriba es lo primero que hay que hacer.
+Escrito el 8 de diciembre de 2026 y al día el 10, para poder retomarlo sin
+acordarse de nada. Lo de arriba es lo primero que hay que hacer.
 
 ---
 
@@ -11,50 +11,26 @@ de nada. Lo de arriba es lo primero que hay que hacer.
 exactamente lo que hay en la rama `main`. Dos personas lo están usando como
 prueba, con rutina y sesiones de verdad en el Supabase real.
 
-**El arreglo de la pérdida de sesiones NO está publicado.** Está escrito y
-guardado en una rama aparte, `arreglo-perdida-sesiones` (commit `c952d88`),
-precisamente para que `main` siga siendo igual que lo publicado y no se suba
-por accidente algo sin comprobar.
+**El arreglo de la pérdida de sesiones ya está publicado** (10 de diciembre de
+2026), comprobado antes con un paciente desechable: envío bueno por la
+interfaz, rechazo del servidor provocado a propósito que se aparta sin
+perderse, y cola que sube sola al volver la red. El detalle está en
+`06-pendientes.md`.
 
-Para verlo:
+**Cómo se probó, por si hace falta repetirlo.** La versión sin publicar se
+sirvió en un servidor local para poder usarla en el navegador contra el
+Supabase real (en este ordenador no hay Python ni Node, así que el servidor es
+un script de PowerShell con un socket; el entorno de pruebas de `test/` pide
+Linux). Para provocar un rechazo de verdad basta mandar una sesión con un EVA
+de 42: la base lo rechaza por su propia restricción `sesiones_eva_pre_check`.
 
-```powershell
-git log --oneline --all --decorate -5
-```
-
-**Lo que queda por comprobar de ese arreglo** son dos cosas, y las dos
-necesitan un paciente de prueba vivo: un envío bueno de punta a punta, y
-provocar un rechazo del servidor sobre una sesión concreta para ver que la
-aparta en vez de perderla. El caso del enlace caducado —el peor, porque perdía
-el dato del todo— ya se probó contra el Supabase real y pasa.
+**Queda por limpiar:** borrar el paciente desechable `prueba 1` del Supabase.
+El panel no tiene borrado real, solo «dar de baja», así que se hace por SQL
+como se hizo con el anterior.
 
 ---
 
-## 1. Publicar el arreglo · lo primero
-
-Es lo único bloqueante: mientras no se suba, la app que están usando esas dos
-personas **puede decir «guardado» sin que la sesión haya llegado**.
-
-1. Abre el panel **desde la dirección publicada**, no desde el archivo del
-   ordenador: https://rogerta3.github.io/Physiotrack/panel.html
-   (Desde `file://` el panel genera enlaces que no le sirven a nadie.)
-2. **Pacientes → Nuevo paciente.** Nómbralo `Prueba`. Es desechable: se borra
-   al terminar.
-3. Entra en su ficha, **Editor de rutina**, y ponle un ejercicio cualquiera de
-   la biblioteca. Con uno basta.
-4. En su ficha, sección **«Su acceso»**, pulsa **Copiar**. Eso copia su enlace
-   completo.
-5. Pega ese enlace en la sesión **«Arreglar la pérdida silenciosa de sesiones»**
-   de Claude Code, que está esperando justo eso. Con él cierra las dos pruebas
-   que faltan, termina los documentos y fusiona la rama a `main`.
-6. Cuando esté fusionado y subido, **borra el paciente de prueba**. El panel no
-   tiene borrado real, solo «dar de baja», así que se hace por SQL en Supabase
-   como se hizo con el anterior.
-
-Si la comprobación encontrara algo, se arregla antes de fusionar. La rama está
-ahí para eso.
-
-## 2. Decirle al paciente por qué no ve la gráfica de dolor
+## 1. Decirle al paciente por qué no ve la gráfica de dolor
 
 Diez minutos. `js/views/progreso.js`, función `evolucionHTML`: con menos de dos
 sesiones devuelve cadena vacía y la sección desaparece sin más. El fisio
@@ -66,10 +42,10 @@ aparecerá aquí la evolución de tu dolor».
 Pasó de verdad el 8 de diciembre: el interruptor estaba bien y el enfado era
 por esto.
 
-## 3. Que Progreso lea del servidor y respete la visibilidad
+## 2. Que Progreso lea del servidor y respete la visibilidad
 
-Entre una y dos horas, y **después del punto 1**, porque toca los mismos
-archivos y dos manos en el mismo archivo acaban mal.
+Entre una y dos horas, y toca la pantalla que más mira el paciente, así que
+conviene hacerlo con las pruebas delante.
 
 El detalle está en `06-pendientes.md`, «La pantalla de Progreso no consulta la
 visibilidad». En resumen: `Datos.puedeVer()` y `Datos.historial()` están
@@ -77,14 +53,14 @@ escritas y no se llaman desde ningún sitio, así que apagar la gráfica de dolo
 no la quita del móvil del paciente, y quien cambie de teléfono ve su Progreso
 vacío aunque el servidor tenga sus sesiones.
 
-## 4. Antes de un paciente que no sea un conocido
+## 3. Antes de un paciente que no sea un conocido
 
 Por este orden, y está todo detallado en `06-pendientes.md`:
 
 - **PIN de 4 dígitos** además del enlace. Hoy quien tiene el enlace entra.
-- **Aviso cuando el navegador no guarda nada** (media hora). Todo el arreglo
-  del punto 1 descansa en el almacenamiento del navegador, y una ventana de
-  incógnito lo borra al cerrarse.
+- **Aviso cuando el navegador no guarda nada** (media hora). Todo el arreglo de
+  la pérdida de sesiones descansa en el almacenamiento del navegador, y una
+  ventana de incógnito lo borra al cerrarse.
 - **RGPD**: consentimiento explícito, contrato con Supabase, confirmar que el
   proyecto está en la UE, política de privacidad.
 - **Borrado y exportación** de los datos de un paciente. Hoy no existe ninguno

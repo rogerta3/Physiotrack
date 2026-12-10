@@ -538,3 +538,45 @@
   .toast { background: var(--ink-200); color: var(--text); }
 }
 @media (min-width: 880px) { .toast { bottom: var(--sp-6); } }
+
+/* ---------- Banda de aviso de envío --------------------------------------
+   Solo aparece si alguna sesión no ha llegado al fisioterapeuta. Va en el
+   flujo normal, arriba del contenido, no flotando: una banda fija taparía
+   contenido en el móvil, y la barra de navegación ya ocupa el borde. */
+.banda {
+  max-width: var(--maxw);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--amber-100);
+  color: var(--amber-600);
+  border-bottom: 1px solid color-mix(in srgb, var(--amber-600) 22%, transparent);
+  font-size: .875rem;
+  font-weight: 560;
+  line-height: 1.35;
+}
+.banda[hidden] { display: none; }
+.banda .icon { width: 18px; height: 18px; flex: 0 0 auto; }
+.banda__texto { flex: 1 1 auto; min-width: 0; }
+.banda__btn {
+  flex: 0 0 auto;
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--amber-600) 40%, transparent);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 620;
+  cursor: pointer;
+}
+.banda__btn:hover { background: color-mix(in srgb, var(--amber-600) 12%, transparent); }
+
+/* En el modo entreno a pantalla completa no pinta nada: el paciente está
+   entrenando y no puede hacer nada al respecto. */
+body.is-training .banda { display: none; }
+
+@media (min-width: 880px) {
+  .banda { padding-inline: var(--sp-6); border-radius: 0 0 var(--r-md) var(--r-md); }
+}

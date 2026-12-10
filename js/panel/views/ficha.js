@@ -59,7 +59,7 @@ window.Vistas.ficha = (function () {
         '<div class="phead__texto">' +
           '<h1>' + UI.esc(pac.nombre) + '</h1>' +
           '<p class="phead__sub">' +
-            estado.sesiones + (estado.sesiones === 1 ? ' sesión' : ' sesiones') +
+            estado.sesiones + (estado.sesiones === 1 ? ' sesión recibida' : ' sesiones recibidas') +
             ' · última ' + UI.esc(PUI.haceCuanto(
               ses.length ? ses[0].realizada_en : null)) +
           '</p>' +
@@ -149,8 +149,11 @@ window.Vistas.ficha = (function () {
   function historialHTML() {
     if (!ses.length) {
       return '<div class="panel-seccion"><h2>' + UI.icon('list') + 'Historial</h2>' +
-        UI.vacio('inbox', 'Sin sesiones todavía',
-          'Aparecerán aquí en cuanto entrene por primera vez.') + '</div>';
+        UI.vacio('inbox', 'No ha llegado ninguna sesión',
+          'Aquí aparecen las sesiones que llegan desde su móvil. Si te dice que ' +
+          'ha entrenado y no ves nada, puede que su móvil no las haya podido ' +
+          'enviar: en su pantalla de Progreso le sale si queda algo pendiente.') +
+        '</div>';
     }
 
     return '' +

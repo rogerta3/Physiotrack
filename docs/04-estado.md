@@ -21,10 +21,10 @@ Dos cosas que conviene no perder de vista al leer eso:
 - **El panel hay que abrirlo desde esa dirección**, no desde el archivo local:
   el enlace que genera para cada paciente se construye a partir de dónde esté
   abierto. Desde `file://` genera enlaces que no sirven a nadie.
-- **La app publicada todavía puede perder sesiones diciendo que las ha
-  guardado.** El arreglo está escrito (ver «Pérdida silenciosa de sesiones» en
-  `06-pendientes.md`) pero **no se ha subido a GitHub**, así que la dirección
-  publicada sigue sirviendo la versión con el fallo.
+- **La pérdida silenciosa de sesiones está arreglada y publicada** (10 de
+  diciembre de 2026), con las dos pruebas que faltaban hechas contra el
+  Supabase real: un envío bueno por la interfaz y un rechazo provocado a
+  propósito. Ver `06-pendientes.md`.
 
 | Parte | Estado |
 |---|---|
@@ -211,9 +211,12 @@ Más el alta de paciente con generación de enlace y botón de WhatsApp.
 - [x] Probar el enlace publicado desde el dispositivo de otra persona: entra y
       el sistema le reconoce como su paciente (8 de diciembre de 2026)
 - [x] Que ese paciente haga una sesión desde su móvil y llegue al servidor
-- [ ] **Publicar el arreglo de la pérdida silenciosa de sesiones.** Está hecho
-      en los archivos de este ordenador pero sin subir, así que la app que usan
-      los dos pacientes de prueba ahora mismo **todavía tiene el fallo**
+- [x] **Publicar el arreglo de la pérdida silenciosa de sesiones** (10 de
+      diciembre de 2026), después de comprobarlo con un paciente desechable:
+      envío bueno por la interfaz, rechazo provocado que se aparta sin
+      perderse, y cola que sube sola al volver la red. De camino salió y se
+      corrigió un fallo de la propia banda de avisos, que contaba una sesión
+      de más
 
 ### Antes de usarlo con pacientes reales
 - [ ] PIN de 4 dígitos además del enlace

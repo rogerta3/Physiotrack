@@ -186,7 +186,7 @@ window.App = (function () {
     Router.iniciar();
     Datos.vigilarRed();
     marcarScrollTopbar();
-    avisarPendientes();
+    vigilarEnvios();
   }
 
   function aplicarIdentidad() {
@@ -198,15 +198,77 @@ window.App = (function () {
     if (marca) marca.textContent = nombre;
   }
 
-  function avisarPendientes() {
-    const n = Datos.pendientes();
-    if (n > 0) {
-      setTimeout(function () {
-        UI.toast(n === 1
-          ? 'Tienes 1 sesión pendiente de subir'
-          : 'Tienes ' + n + ' sesiones pendientes de subir', 'alert');
-      }, 1200);
+  /* --------------------------- Aviso de envío -------------------------- */
+
+  let envioVigilado = false;
+
+  /**
+   * Mantiene al día la banda de «falta por enviar».
+   *
+   * Es la otra mitad del arreglo de la pérdida silenciosa de sesiones: el
+   * sello de cada sesión está en la pantalla de Progreso, pero un paciente
+   * que no entre ahí no se enteraría nunca. La banda sale en todas las
+   * pantallas y solo cuando hay algo que decir.
+   */
+  function vigilarEnvios() {
+    pintarBandaEnvio();
+
+    // arrancarInterfaz() puede llamarse dos veces (pantalla de acceso y luego
+    // sesión iniciada): los oyentes se ponen una sola vez.
+    if (!envioVigilado) {
+      envioVigilado = true;
+
+      // Cada vez que una sesión cambia de estado, la banda se recalcula.
+      if (Datos.alCambiarEnvio) Datos.alCambiarEnvio(function () { pintarBandaEnvio(); });
+
+      // Red recuperada: la cola se vacía por su cuenta, pero la banda tarda en
+      // enterarse si no queda ninguna sesión a la que avisar.
+      window.addEventListener('online', function () {
+        setTimeout(pintarBandaEnvio, 1500);
+      });
+
+      // Aviso de entrada, una sola vez por arranque. La banda se queda; el
+      // toast es para que no pase desapercibida al abrir la app.
+      const n = Datos.sinEntregar();
+      if (n > 0) {
+        setTimeout(function () {
+          UI.toast(n === 1
+            ? 'Tienes 1 sesión sin enviar a tu fisio'
+            : 'Tienes ' + n + ' sesiones sin enviar a tu fisio', 'alert');
+        }, 1200);
+      }
     }
+  }
+
+  function pintarBandaEnvio() {
+    const banda = document.getElementById('banda-envio');
+    if (!banda || !window.Datos || !Datos.sinEntregar) return;
+
+    const pend = Datos.pendientes();
+    const apar = Datos.apartadas().length;
+    const n    = pend + apar;
+
+    if (n === 0) {
+      banda.hidden = true;
+      banda.innerHTML = '';
+      return;
+    }
+
+    // Si alguna ha sido rechazada, manda ese mensaje: es el que pide algo del
+    // paciente. Las que solo esperan red se arreglan solas.
+    const texto = apar > 0
+      ? (n === 1
+          ? 'Una sesión no ha llegado a tu fisio'
+          : n + ' sesiones no han llegado a tu fisio')
+      : (n === 1
+          ? '1 sesión sin enviar a tu fisio'
+          : n + ' sesiones sin enviar a tu fisio');
+
+    banda.innerHTML =
+      UI.icon(apar > 0 ? 'alert' : 'clock') +
+      '<span class="banda__texto">' + UI.esc(texto) + '</span>' +
+      '<a class="banda__btn" href="#/progreso">Ver</a>';
+    banda.hidden = false;
   }
 
   function marcarScrollTopbar() {
@@ -241,6 +303,7 @@ window.App = (function () {
   return {
     arrancarSesion: arrancarSesion,
     refrescar: refrescar,
+    pintarBandaEnvio: pintarBandaEnvio,
     salir: salir
   };
 })();

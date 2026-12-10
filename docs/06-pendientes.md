@@ -63,14 +63,38 @@ navegador no guarda nada» y «El panel no sabe lo que no le ha llegado».
 
 ---
 
+### Comprobado y publicado el 10 de diciembre de 2026
+
+Con un paciente desechable («prueba 1») en el Supabase real, sirviendo la
+versión arreglada en un servidor local para poder probarla antes de publicarla:
+
+- **Envío bueno de punta a punta, por la interfaz.** Sesión entera desde la
+  pantalla de entreno: la pantalla final dice «Guardada en este dispositivo. Se
+  está enviando…» y cambia en su sitio a «Enviada a tu fisioterapeuta. Ya la
+  puede ver». La sesión aparece en el servidor con su ejercicio completado.
+- **Rechazo provocado a propósito.** Se manda una sesión con un EVA de 42, que
+  la base rechaza por su propia restricción (`sesiones_eva_pre_check`). La
+  sesión **no se pierde**: suma un intento por sincronización y a los cinco se
+  aparta entera, con el motivo literal del servidor. El historial la marca «No
+  enviada» y hay botón de reintentar, que la devuelve a la cola.
+- **Cola y subida posterior.** Con el servidor inalcanzable, una sesión buena se
+  encola; al volver la red sube sola y la banda se apaga.
+
+**Un fallo que encontró esa prueba, y que ya está arreglado.** La banda decía
+«2 sesiones no han llegado a tu fisio» cuando solo había una. Los avisos de
+cambio de estado salían *antes* de reescribir la cola, así que la sesión estaba
+un instante en la cola y en las apartadas a la vez y la banda la contaba dos
+veces; y como solo se repinta cuando algo cambia, se quedaba con el número
+equivocado. Ahora los avisos se juntan y se sueltan cuando el almacenamiento ya
+dice la verdad (`soltarAvisos` en `js/data/datos.js`). Lo mismo valía para
+reintentar las apartadas y para el desbordamiento de la cola.
+
+Es un número, no un dato clínico, pero el arreglo entero va de que la app no
+afirme cosas que no sabe, así que se corrigió antes de publicar.
+
+---
+
 ## Bloqueantes para usarlo con pacientes reales
-
-### El arreglo de la pérdida de sesiones está sin publicar
-
-Lo de arriba está hecho en los archivos del ordenador de Roger, pero **sin
-subir a GitHub**. La dirección publicada —la que ya usan dos personas— sigue
-sirviendo la versión con el fallo. Hasta que se suba, lo de arriba no protege a
-nadie. Es un `commit` y un `push`, nada más.
 
 ### PIN de acceso del paciente
 Hoy quien tenga el enlace entra. Para datos de salud reales hace falta un

@@ -22,6 +22,7 @@ window.Vistas.progreso = (function () {
       '<div class="topbar"><h1>Progreso</h1></div>' +
       '<div class="screen">' +
         statsHTML(st) +
+        pendientesHTML() +
         evolucionHTML(ses) +
         adherenciaHTML() +
         historialHTML(ses) +
@@ -147,6 +148,73 @@ window.Vistas.progreso = (function () {
       '</section>';
   }
 
+  /* --------------------------- Lo que falta por enviar ------------------ */
+
+  /**
+   * Detalle de lo que no ha llegado al fisio, con el botón de reintentar.
+   *
+   * No se pinta nada si todo está entregado: el caso normal no debe dar la
+   * sensación de que algo va mal.
+   */
+  function pendientesHTML() {
+    if (!window.Datos || !Datos.sinEntregar) return '';
+
+    const pend = Datos.pendientes();
+    const apar = Datos.apartadas().length;
+    if (pend + apar === 0) return '';
+
+    const lineas = [];
+
+    if (pend) {
+      lineas.push('<p class="small">' +
+        '<strong>' + pend + (pend === 1 ? ' sesión' : ' sesiones') +
+        '</strong> esperando a subir. Se envían solas cuando haya conexión.</p>');
+    }
+
+    if (apar) {
+      lineas.push('<p class="small">' +
+        '<strong>' + apar + (apar === 1 ? ' sesión' : ' sesiones') +
+        '</strong> que el servidor no ha aceptado. No se han perdido: siguen ' +
+        'guardadas aquí y en el archivo que puedes descargar más abajo. ' +
+        'Avisa a tu fisioterapeuta de que no le han llegado.</p>');
+    }
+
+    return '' +
+      '<section class="section">' +
+        '<header><h2>Falta por enviar</h2></header>' +
+        '<div class="note note--warn">' + UI.icon('alert') +
+          '<span>' + lineas.join('') +
+            '<button class="btn btn--secondary btn--sm mt-2" data-accion="reintentar">' +
+              UI.icon('rotate') + 'Reintentar ahora</button>' +
+          '</span>' +
+        '</div>' +
+      '</section>';
+  }
+
+  /* --------------------------- Sello de envío --------------------------- */
+
+  /**
+   * Dice si esa sesión ha llegado al fisio.
+   *
+   * Devuelve cadena vacía para las sesiones antiguas, de antes de que la app
+   * guardara este estado: no consta que estén enviadas, pero tampoco que no
+   * lo estén, y pintar «pendiente» sobre algo que sí llegó asusta sin motivo.
+   */
+  function selloEnvio(s) {
+    if (!s.envio) return '';
+
+    if (s.envio === 'enviada') {
+      return '<span class="pill pill--success">' + UI.icon('check-circle') +
+             'Enviada</span>';
+    }
+    if (s.envio === 'apartada') {
+      return '<span class="pill pill--danger">' + UI.icon('alert') +
+             'No enviada</span>';
+    }
+    return '<span class="pill pill--warning">' + UI.icon('clock') +
+           'Pendiente</span>';
+  }
+
   /* --------------------------- Historial ------------------------------- */
 
   function historialHTML(ses) {
@@ -164,6 +232,11 @@ window.Vistas.progreso = (function () {
       if (s.rpe !== null) metas.push('<span class="pill pill--outline">RPE ' + s.rpe + '</span>');
       if (s.duracionSeg) metas.push('<span class="pill pill--outline">' +
         Math.max(1, Math.round(s.duracionSeg / 60)) + ' min</span>');
+
+      // Sello de envío. Va al final de la fila porque lo que más se consulta
+      // son los datos del entreno; esto solo se mira cuando hay dudas.
+      const sello = selloEnvio(s);
+      if (sello) metas.push(sello);
 
       return '' +
         '<div class="session">' +
@@ -201,8 +274,9 @@ window.Vistas.progreso = (function () {
         '<header><h2>Compartir con tu fisioterapeuta</h2></header>' +
         '<div class="card">' +
           '<p class="small muted" style="margin-bottom:var(--sp-4)">' +
-            'Tu progreso se guarda solo en este dispositivo. Descarga el archivo y envíaselo ' +
-            'por el canal que uséis habitualmente.</p>' +
+            'Tu fisioterapeuta ve cada sesión en cuanto llega. Esto es el respaldo: ' +
+            'una copia completa de tu progreso, con el estado de envío de cada sesión, ' +
+            'para mandársela por el canal que uséis si algo no le ha llegado.</p>' +
           '<div class="row wrap" style="gap:var(--sp-2)">' +
             '<button class="btn btn--primary btn--sm" data-accion="descargar">' +
               UI.icon('download') + 'Descargar progreso</button>' +
@@ -221,9 +295,10 @@ window.Vistas.progreso = (function () {
     UI.qsa('[data-accion]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const a = btn.getAttribute('data-accion');
-        if (a === 'descargar') descargar();
-        if (a === 'copiar')    copiar();
-        if (a === 'borrar')    borrar();
+        if (a === 'descargar')  descargar();
+        if (a === 'copiar')     copiar();
+        if (a === 'borrar')     borrar();
+        if (a === 'reintentar') reintentar();
       });
     });
   }
@@ -236,6 +311,37 @@ window.Vistas.progreso = (function () {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
     return base + '-' + new Date().toISOString().slice(0, 10) + '.json';
+  }
+
+  /**
+   * Vuelve a intentar enviar lo que falta, ahora mismo y a mano.
+   *
+   * Las apartadas vuelven antes a la cola: si el paciente le da al botón es
+   * porque cree que ya se puede, y lo que las apartó pudo ser pasajero.
+   */
+  function reintentar() {
+    if (!window.Datos) return;
+
+    Datos.reintentarApartadas();
+    UI.toast('Reintentando el envío…', 'rotate');
+
+    Datos.sincronizar().then(function (r) {
+      if (r.subidas > 0) {
+        UI.toast(r.subidas === 1
+          ? 'Enviada 1 sesión a tu fisioterapeuta'
+          : 'Enviadas ' + r.subidas + ' sesiones a tu fisioterapeuta');
+      } else if (r.cortada === 'red') {
+        UI.toast('Sigue sin haber conexión', 'alert');
+      } else if (r.cortada === 'codigo') {
+        UI.toast('Tu enlace ya no vale: pídele uno nuevo a tu fisio', 'alert');
+      } else {
+        UI.toast('El servidor sigue sin aceptarlas', 'alert');
+      }
+      // Repinta la pantalla para que los sellos y el aviso digan la verdad.
+      Router.render();
+    }).catch(function () {
+      UI.toast('No se ha podido reintentar ahora', 'alert');
+    });
   }
 
   function descargar() {

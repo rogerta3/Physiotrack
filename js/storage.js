@@ -1,9 +1,24 @@
 /* ===========================================================================
-   storage.js — persistencia del progreso en el propio dispositivo
+   storage.js — espejo local del progreso y envío al fisio
    ---------------------------------------------------------------------------
-   Todo se guarda en localStorage. No hay servidor ni base de datos: los datos
-   no salen del móvil o el ordenador del paciente. Si cambia de dispositivo,
-   puede exportar un .json desde la pantalla de Progreso.
+   El espejo se guarda en localStorage: es lo que el paciente ve en su pantalla
+   de Progreso, y funciona sin conexión. La sesión viaja además al fisio por
+   la capa de datos (js/data/datos.js).
+
+   CADA SESIÓN LLEVA SU ESTADO DE ENVÍO
+   Son dos cosas distintas y antes se confundían:
+
+     guardada en el móvil   el paciente la ha registrado
+     enviada al fisio       ha llegado al servidor y el fisio la ve
+
+   Por eso cada sesión del espejo guarda `envio`:
+
+     'enviada'    confirmada por el servidor
+     'pendiente'  registrada, todavía no ha llegado
+     'apartada'   el servidor la rechazó varias veces (ver datos.js)
+
+   El estado lo mantiene al día la capa de datos: al final del archivo nos
+   apuntamos a sus avisos con Datos.alCambiarEnvio().
    =========================================================================== */
 
 window.Store = (function () {
@@ -67,8 +82,18 @@ window.Store = (function () {
   function guardarSesion(s) {
     const estado = leer();
 
+    // Un único identificador para el espejo local y para el envío, para poder
+    // casar el aviso del servidor con la sesión que el paciente ve en pantalla.
+    const idLocal = s.idLocal ||
+      ('l-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
+
     estado.sesiones.unshift({
       id:          'ses-' + Date.now(),
+      idLocal:     idLocal,
+      // Arranca en 'pendiente' a propósito: hasta que el servidor conteste,
+      // lo único cierto es que está guardada en este dispositivo.
+      envio:       'pendiente',
+      envioMotivo: '',
       fecha:       new Date().toISOString(),
       faseId:      s.faseId || null,
       faseNombre:  s.faseNombre || '',
@@ -83,11 +108,6 @@ window.Store = (function () {
       duracionSeg: s.duracionSeg || 0
     });
 
-    // Además del espejo local, la sesión viaja al fisio. Se hace sin esperar:
-    // el paciente no debe quedarse mirando una rueda al acabar de entrenar.
-    // Si no hay cobertura, Datos la encola y la sube sola más tarde.
-    enviarAlFisio(s);
-
     (s.hechos || []).forEach(function (id) {
       estado.contador[id] = (estado.contador[id] || 0) + 1;
     });
@@ -97,15 +117,78 @@ window.Store = (function () {
     // Límite defensivo para no llenar localStorage nunca.
     if (estado.sesiones.length > 400) estado.sesiones.length = 400;
 
-    return escribir(estado);
+    const ok = escribir(estado);
+
+    // Además del espejo local, la sesión viaja al fisio. Se hace sin esperar:
+    // el paciente no debe quedarse mirando una rueda al acabar de entrenar.
+    // Si no hay cobertura, Datos la encola y la sube sola más tarde. El envío
+    // se lanza DESPUÉS de escribir el espejo, para que cuando llegue la
+    // respuesta ya haya una sesión a la que cambiarle el estado.
+    enviarAlFisio(s, idLocal);
+
+    return { ok: ok, idLocal: idLocal };
+  }
+
+  /**
+   * Cambia el estado de envío de una sesión del espejo local.
+   * La llama la capa de datos cada vez que sabe algo nuevo del servidor.
+   *
+   * @param {string} idLocal
+   * @param {string} envio    'enviada' | 'pendiente' | 'apartada'
+   * @param {string} [motivo]
+   * @returns {boolean} true si encontró la sesión
+   */
+  function marcarEnvio(idLocal, envio, motivo) {
+    if (!idLocal) return false;
+
+    const estado = leer();
+    const s = estado.sesiones.filter(function (x) { return x.idLocal === idLocal; })[0];
+    if (!s) return false;
+
+    if (s.envio === envio && (s.envioMotivo || '') === (motivo || '')) return true;
+
+    s.envio = envio;
+    s.envioMotivo = motivo || '';
+    escribir(estado);
+    return true;
+  }
+
+  /**
+   * Estado de envío de una sesión del espejo.
+   * @returns {{envio:string, motivo:string}} envio '' si no se sabe de ella
+   */
+  function estadoEnvio(idLocal) {
+    const s = leer().sesiones.filter(function (x) { return x.idLocal === idLocal; })[0];
+    return {
+      envio:  (s && s.envio) || '',
+      motivo: (s && s.envioMotivo) || ''
+    };
+  }
+
+  /** Cuántas sesiones del espejo no constan como enviadas. */
+  function sinEnviar() {
+    return leer().sesiones.filter(function (s) {
+      return s.envio && s.envio !== 'enviada';
+    }).length;
   }
 
   /**
    * Manda la sesión al fisio a través de la capa de datos.
    * Traduce del formato interno de la app al que espera la base.
+   *
+   * No se espera el resultado (el paciente no mira una rueda al acabar de
+   * entrenar), pero sí se recoge: pase lo que pase, el estado de la sesión
+   * queda escrito y el paciente lo ve. Antes, un error que no fuera «sin
+   * conexión» se quedaba en un console.warn que nadie leía.
+   *
+   * @param {Object} s        sesión en formato de la app
+   * @param {string} idLocal  el mismo id que lleva en el espejo local
    */
-  function enviarAlFisio(s) {
-    if (!window.Datos) return;
+  function enviarAlFisio(s, idLocal) {
+    if (!window.Datos) {
+      marcarEnvio(idLocal, 'apartada', 'La app no pudo arrancar el envío');
+      return;
+    }
 
     const hechos   = s.hechos   || [];
     const omitidos = s.omitidos || [];
@@ -124,6 +207,7 @@ window.Store = (function () {
     });
 
     Datos.guardarSesion({
+      idLocal:     idLocal,
       faseId:      s.faseId || null,
       faseNombre:  s.faseNombre || '',
       evaPre:      num(s.evaPre),
@@ -135,11 +219,23 @@ window.Store = (function () {
       duracionSeg: s.duracionSeg || 0,
       ejercicios:  ejercicios
     }).then(function (r) {
+      // El estado de la sesión lo escribe el aviso de Datos (alCambiarEnvio).
+      // Aquí solo se decide qué se le dice al paciente por encima.
       if (r && r.encolada && window.UI) {
-        UI.toast('Sin conexión: se enviará al recuperar la red', 'alert');
+        UI.toast(r.motivo === 'red'
+          ? 'Sin conexión: se enviará al recuperar la red'
+          : 'Guardada, pero aún no ha llegado a tu fisio', 'alert');
       }
     }).catch(function (e) {
-      console.warn('[Store] No se pudo enviar la sesión:', e && e.message);
+      // Datos ya la ha encolado y marcado como pendiente: no se pierde. Lo
+      // que falta es decírselo al paciente, que es justo lo que no se hacía.
+      const codigoCaducado = e && e.tipo === 'codigo';
+      if (window.UI) {
+        UI.toast(codigoCaducado
+          ? 'Guardada. Tu enlace ya no vale: pídele uno nuevo a tu fisio'
+          : 'Guardada, pero aún no ha llegado a tu fisio', 'alert');
+      }
+      console.warn('[Store] La sesión queda pendiente de envío:', e && e.message);
     });
   }
 
@@ -246,9 +342,25 @@ window.Store = (function () {
     return isNaN(n) ? null : n;
   }
 
+  /* --------------------------- Enganche con la capa de datos ----------- */
+
+  /* Cada vez que Datos sabe algo nuevo del servidor sobre una sesión, el
+     espejo local se pone al día. Así el historial del paciente dice la verdad
+     aunque la subida haya ocurrido media hora después, con la app cerrada y
+     reabierta. Se engancha aquí y no al contrario para no obligar a la capa
+     de datos a conocer el espejo. */
+  if (window.Datos && Datos.alCambiarEnvio) {
+    Datos.alCambiarEnvio(function (idLocal, envio, motivo) {
+      marcarEnvio(idLocal, envio, motivo);
+    });
+  }
+
   /* --------------------------- API pública ----------------------------- */
   return {
     guardarSesion: guardarSesion,
+    marcarEnvio:   marcarEnvio,
+    estadoEnvio:   estadoEnvio,
+    sinEnviar:     sinEnviar,
     sesiones:      sesiones,
     sesionesHoy:   sesionesHoy,
     ultimaFase:    ultimaFase,
