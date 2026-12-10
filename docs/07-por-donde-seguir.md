@@ -30,30 +30,22 @@ como se hizo con el anterior.
 
 ---
 
-## 1. Decirle al paciente por qué no ve la gráfica de dolor
-
-Diez minutos. `js/views/progreso.js`, función `evolucionHTML`: con menos de dos
-sesiones devuelve cadena vacía y la sección desaparece sin más. El fisio
-enciende el interruptor, el paciente mira y no hay nada, así que parece roto.
-
-Basta con poner, en lugar de nada, una línea del tipo «Con una segunda sesión
-aparecerá aquí la evolución de tu dolor».
-
-Pasó de verdad el 8 de diciembre: el interruptor estaba bien y el enfado era
-por esto.
-
-## 2. Que Progreso lea del servidor y respete la visibilidad
+## 1. Que Progreso lea del servidor
 
 Entre una y dos horas, y toca la pantalla que más mira el paciente, así que
 conviene hacerlo con las pruebas delante.
 
 El detalle está en `06-pendientes.md`, «La pantalla de Progreso no consulta la
-visibilidad». En resumen: `Datos.puedeVer()` y `Datos.historial()` están
-escritas y no se llaman desde ningún sitio, así que apagar la gráfica de dolor
-no la quita del móvil del paciente, y quien cambie de teléfono ve su Progreso
-vacío aunque el servidor tenga sus sesiones.
+visibilidad». Lo que queda: esa pantalla dibuja desde el espejo local y nunca
+llama a `Datos.historial()`, así que **quien cambie de teléfono ve su Progreso
+vacío** aunque el servidor tenga sus sesiones.
 
-## 3. Antes de un paciente que no sea un conocido
+La otra mitad ya está hecha (10 de diciembre de 2026): la gráfica de dolor
+consulta `puedeVer`, así que el interruptor del fisio ya la quita del móvil del
+paciente, y cuando solo hay una sesión la pantalla explica por qué todavía no
+hay evolución que enseñar en vez de no decir nada.
+
+## 2. Antes de un paciente que no sea un conocido
 
 Por este orden, y está todo detallado en `06-pendientes.md`:
 

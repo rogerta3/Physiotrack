@@ -141,8 +141,10 @@ la gráfica de dolor se sigue dibujando.
 No es un escape de datos de otra persona: lo que se ve es lo que el propio
 paciente escribió en ese móvil. Pero rompe dos cosas:
 
-- Apagar la gráfica de dolor no la quita del móvil del paciente. Si se apaga
-  por criterio clínico, hoy no sirve de nada.
+- ~~Apagar la gráfica de dolor no la quita del móvil del paciente.~~ **Hecho el
+  10 de diciembre de 2026**: `evolucionHTML` consulta `puedeVer`, así que el
+  interruptor del fisio ya quita la gráfica de la pantalla del paciente.
+  Sigue sin consultarse en los demás bloques.
 - Quien cambie de móvil ve su Progreso vacío, aunque el servidor tenga sus
   sesiones.
 
@@ -151,14 +153,6 @@ que ya devuelve esa función, fundiéndolo con el espejo local por `idLocal` par
 no perder lo que todavía no ha subido ni duplicar lo que sí. Y pasar los
 bloques por `puedeVer` antes de pintarlos. Entre una y dos horas, y toca la
 pantalla que más mira el paciente, así que con las pruebas delante.
-
-### La gráfica de dolor no explica por qué no está
-
-Con una sola sesión, `evolucionHTML` devuelve cadena vacía (`progreso.js:70`,
-`if (datos.length < 2) return ''`). El fisio enciende el interruptor, el
-paciente mira y no hay nada: parece roto. El corte está bien —una barra sola no
-es una evolución—, lo que falta es decirlo: «Con una segunda sesión aparecerá
-aquí la evolución de tu dolor». Diez minutos.
 
 ### Cumplimiento del RGPD
 - Consentimiento explícito del paciente, por escrito y específico.

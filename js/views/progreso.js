@@ -62,12 +62,35 @@ window.Vistas.progreso = (function () {
   /* --------------------------- Evolución del dolor --------------------- */
 
   function evolucionHTML(ses) {
+    // El fisio puede apagar este bloque. Si lo ha hecho, aquí no va nada: ni
+    // la gráfica ni el aviso de que falta una sesión para verla, que sería
+    // prometer algo que no va a aparecer.
+    if (window.Datos && Datos.puedeVer && !Datos.puedeVer('grafica_dolor')) return '';
+
     // Últimas 14 sesiones con EVA posterior, en orden cronológico.
     const datos = ses.filter(function (s) { return s.evaPost !== null; })
                      .slice(0, 14)
                      .reverse();
 
-    if (datos.length < 2) return '';
+    // Con una sola sesión no hay evolución que dibujar: una barra suelta no
+    // dice nada. Antes se devolvía cadena vacía y la sección desaparecía sin
+    // más, así que el paciente al que su fisio acababa de encender la gráfica
+    // miraba y no veía nada: parecía roto. Ahora se dice por qué.
+    if (datos.length === 1) {
+      return '' +
+        '<section class="section">' +
+          '<header class="row-between"><h2>Dolor al terminar</h2></header>' +
+          '<div class="card">' +
+            '<p class="small">Cuando termines <strong>una sesión más</strong> ' +
+              'aparecerá aquí la evolución de tu dolor.</p>' +
+            '<p class="xsmall subtle mt-2">De momento solo hay una medida ' +
+              '(EVA ' + UI.esc(datos[0].evaPost) + '), y con una no se puede ' +
+              'ver si sube o baja.</p>' +
+          '</div>' +
+        '</section>';
+    }
+
+    if (datos.length === 0) return '';
 
     const cols = datos.map(function (s) {
       const alto = Math.max(4, (s.evaPost / 10) * 100);
