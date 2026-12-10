@@ -24,9 +24,19 @@ un script de PowerShell con un socket; el entorno de pruebas de `test/` pide
 Linux). Para provocar un rechazo de verdad basta mandar una sesión con un EVA
 de 42: la base lo rechaza por su propia restricción `sesiones_eva_pre_check`.
 
-**Queda por limpiar:** borrar el paciente desechable `prueba 1` del Supabase.
-El panel no tiene borrado real, solo «dar de baja», así que se hace por SQL
-como se hizo con el anterior.
+**El paciente desechable ya está borrado** (10 de diciembre de 2026). El panel
+no tiene borrado real, solo «dar de baja», así que se hizo por SQL. Para la
+próxima vez, la columna del código se llama `codigo`, no `codigo_acceso`:
+
+```sql
+delete from pacientes where codigo = 'EL-CODIGO' and nombre = 'el nombre'
+returning nombre, codigo;
+```
+
+Lleva el `and nombre` a propósito: si el código no fuera el que crees, no borra
+nada en vez de borrar a quien no toca. Y `returning` enseña exactamente qué se
+ha ido. Al paciente se le llevan por delante sus sesiones, su programa y sus
+notas; la biblioteca de ejercicios es del fisio y no se toca.
 
 ---
 
