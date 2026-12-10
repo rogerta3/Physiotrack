@@ -266,9 +266,10 @@ window.PanelDatos = (function () {
 
   /** Evalúa las reglas y devuelve el estado del paciente. */
   function estadoDe(p, ses) {
-    const dias = ses.length
-      ? Math.floor((Date.now() - new Date(ses[0].realizada_en)) / 86400000)
-      : null;
+    // Mismos días que los que ve el fisio escritos en la tarjeta: si la ficha
+    // dice «hace 2 días», la regla que levanta el aviso tiene que contar 2, no
+    // 1. Ver UI.diasDeCalendario().
+    const dias = ses.length ? UI.diasDeCalendario(ses[0].realizada_en) : null;
 
     const avisos = REGLAS.filter(function (r) {
       try { return r.cuando(ses, p, dias); }

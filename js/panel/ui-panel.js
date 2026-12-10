@@ -75,7 +75,8 @@ window.PUI = (function () {
     // «nada recibido» y no «nunca»: el panel solo sabe de lo que ha llegado,
     // no de lo que el paciente haya hecho. Ver REGLAS en js/panel/datos.js.
     if (!iso) return 'nada recibido';
-    const dias = Math.floor((Date.now() - new Date(iso)) / 86400000);
+    // Días de calendario, no bloques de 24 horas: ver UI.diasDeCalendario().
+    const dias = UI.diasDeCalendario(iso);
     if (dias <= 0) return 'hoy';
     if (dias === 1) return 'ayer';
     if (dias < 7) return 'hace ' + dias + ' días';
@@ -83,7 +84,8 @@ window.PUI = (function () {
       const sem = Math.floor(dias / 7);
       return 'hace ' + sem + (sem === 1 ? ' semana' : ' semanas');
     }
-    return 'hace ' + Math.floor(dias / 30) + ' meses';
+    const meses = Math.floor(dias / 30);
+    return 'hace ' + meses + (meses === 1 ? ' mes' : ' meses');
   }
 
   function fechaLarga(iso) {

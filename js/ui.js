@@ -131,6 +131,27 @@ window.UI = (function () {
     return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
   }
 
+  /**
+   * Días de calendario entre una fecha y hoy.
+   *
+   * No es lo mismo que dividir milisegundos por 86.400.000. Una sesión del
+   * lunes a las 20:40, mirada el miércoles a las 17:00, lleva 44 horas: menos
+   * de dos bloques de 24, así que la cuenta por milisegundos dice «1» y el
+   * panel escribe «ayer» cuando fue anteayer. Al revés pasa igual: una sesión
+   * de ayer a las 23:00, mirada hoy a la 1:00, saldría como «hoy».
+   *
+   * Aquí se comparan los días del calendario, que es lo que entiende quien
+   * lee la pantalla. Se redondea porque los cambios de hora hacen que un día
+   * tenga 23 o 25 horas.
+   */
+  function diasDeCalendario(iso) {
+    const d = new Date(iso);
+    const h = new Date();
+    const dia0 = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const hoy0 = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+    return Math.round((hoy0 - dia0) / 86400000);
+  }
+
   function fmtHora(iso) {
     const d = new Date(iso);
     return d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -310,6 +331,7 @@ window.UI = (function () {
     dosisResumen: dosisResumen,
     fmtSeg: fmtSeg, fmtMin: fmtMin,
     fmtFechaCorta: fmtFechaCorta, fmtFechaLarga: fmtFechaLarga, fmtHora: fmtHora,
+    diasDeCalendario: diasDeCalendario,
     zona: zona, decimal: decimal,
     ring: ring, bar: bar, ilist: ilist, escala: escala, vacio: vacio,
     media: media, idYoutube: idYoutube,
