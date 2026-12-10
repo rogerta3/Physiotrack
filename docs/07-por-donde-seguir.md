@@ -38,6 +38,18 @@ nada en vez de borrar a quien no toca. Y `returning` enseña exactamente qué se
 ha ido. Al paciente se le llevan por delante sus sesiones, su programa y sus
 notas; la biblioteca de ejercicios es del fisio y no se toca.
 
+**Cuánto tarda en verse un cambio publicado.** Medido el 10 de diciembre de
+2026: desde que se sube hasta que la web lo sirve pasaron 45 segundos una vez y
+12 minutos otra, según la cola de GitHub. Encima, la red de GitHub guarda copia
+de cada archivo hasta 10 minutos (y poner `?v=algo` NO la salta: lo probé), y el
+navegador otros 10. En la práctica: espera un par de minutos y pulsa
+Ctrl+Shift+R; si sale lo viejo, espera otros cinco.
+
+Para no tener que adivinar, el panel lleva abajo a la derecha de cuándo es la
+versión cargada, y avisa con un botón cuando el servidor tiene una más nueva
+(`js/panel/version.js`). Si el pie dice una hora anterior a la de la última
+publicación, lo que estás mirando es viejo.
+
 ---
 
 ## 1. Que Progreso lea del servidor

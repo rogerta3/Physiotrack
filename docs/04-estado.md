@@ -193,6 +193,12 @@ Cuenta con correo y contraseña. Cinco pantallas:
 
 Más el alta de paciente con generación de enlace y botón de WhatsApp.
 
+Abajo a la derecha, un pie discreto dice de cuándo es la versión que tienes
+cargada, y avisa con un botón cuando el servidor ya tiene una más nueva
+(`js/panel/version.js`). Está porque entre publicar un cambio y verlo en
+pantalla pueden pasar más de veinte minutos entre la cola de GitHub, su red y
+el navegador, y sin el pie no hay manera de saber qué estás mirando.
+
 ## Qué falta
 
 ### Antes de dar por cerrada la noche
