@@ -491,3 +491,58 @@ body.panel { --maxw: 1180px; }
   color: var(--text-muted);
 }
 .cargando .icon { width: 30px; height: 30px; animation: gira 1s linear infinite; }
+
+/* --------------------------- Pie de versión ----------------------------
+   Dice de cuándo es lo que tienes cargado, y avisa si el servidor ya tiene
+   algo más nuevo. Ver js/panel/version.js para el porqué.
+   Discreto a propósito: es para mirarlo cuando dudas, no para que estorbe. */
+
+.pie-version {
+  position: fixed;
+  right: var(--sp-3);
+  bottom: var(--sp-3);
+  z-index: 20;
+
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+
+  font-size: .75rem;
+  color: var(--text-subtle);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: var(--sp-1) var(--sp-3);
+
+  opacity: .65;
+
+  /* Mientras solo informa no debe robarle un clic a nada que haya debajo.
+     Cuando avisa de algo lleva botón, y entonces sí recibe clics. */
+  pointer-events: none;
+}
+
+/* Cuando hay versión nueva deja de ser un adorno: se ve. */
+.pie-version--nueva {
+  pointer-events: auto;
+  opacity: 1;
+  color: var(--text);
+  border-color: var(--brand);
+}
+.pie-version__aviso { font-weight: 600; }
+
+.pie-version__btn {
+  border: 0;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 2px var(--sp-3);
+  cursor: pointer;
+}
+.pie-version__btn:hover { filter: brightness(1.08); }
+
+/* En móvil el pie no debe taparle nada al pulgar. */
+@media (max-width: 640px) {
+  .pie-version { right: var(--sp-2); bottom: var(--sp-2); font-size: .7rem; }
+}

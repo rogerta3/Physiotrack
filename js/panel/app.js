@@ -24,6 +24,10 @@ window.Panel = (function () {
   /* --------------------------- Arranque -------------------------------- */
 
   function iniciar() {
+    // El pie con la versión va antes que nada: si algo falla más abajo, al
+    // menos se sabe qué versión es la que ha fallado.
+    if (window.PanelVersion) PanelVersion.arrancar();
+
     if (!API.configurado()) return sinConfigurar();
 
     document.getElementById('btn-salir').addEventListener('click', salir);
