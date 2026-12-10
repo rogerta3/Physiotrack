@@ -71,6 +71,28 @@ window.Datos = (function () {
     if (typeof fn === 'function') observadores.push(fn);
   }
 
+  /**
+   * Suelta de golpe una lista de avisos aplazados.
+   *
+   * POR QUÉ SE APLAZAN. La banda de «falta por enviar» cuenta la cola más las
+   * apartadas. Si se avisa de un cambio de estado ANTES de reescribir la cola,
+   * la sesión está un instante en las dos listas y la banda dice un número de
+   * más; y como solo se repinta cuando algo cambia, se queda con el número
+   * equivocado hasta el siguiente cambio. Lo vio una prueba el 10 de diciembre
+   * de 2026: una sesión apartada y la banda diciendo «2 sesiones no han
+   * llegado a tu fisio».
+   *
+   * Así que quien mueve sesiones de una lista a otra junta los avisos aquí y
+   * los suelta cuando el almacenamiento ya dice la verdad.
+   *
+   * @param {Array<[string, string, string]>} avisos [idLocal, estado, motivo]
+   */
+  function soltarAvisos(avisos) {
+    if (!avisos || !avisos.length) return;
+    avisos.forEach(function (a) { avisarEnvio(a[0], a[1], a[2]); });
+    avisos.length = 0;
+  }
+
   /* ====================== Utilidades de almacenamiento ================== */
 
   function leer(clave, porDefecto) {
@@ -280,16 +302,20 @@ window.Datos = (function () {
 
     // Si la cola se desborda, lo más viejo NO se tira: se aparta. Antes se
     // perdía con un slice silencioso.
-    while (c.length > TOPE_COLA) apartar(c.shift(), 'La cola de pendientes se llenó');
+    const avisos = [];
+    while (c.length > TOPE_COLA) {
+      apartar(c.shift(), 'La cola de pendientes se llenó', avisos);
+    }
 
     escribir(K_COLA, c);
+    soltarAvisos(avisos);
   }
 
   /**
    * Saca una sesión de la cola y la guarda en la lista de apartadas, con el
    * motivo. Es el único camino de salida de la cola que no es una subida.
    */
-  function apartar(s, motivo) {
+  function apartar(s, motivo, avisos) {
     const a = apartadas();
     const i = a.findIndex(function (x) { return x.idLocal === s.idLocal; });
 
@@ -304,7 +330,11 @@ window.Datos = (function () {
     // tope de todos modos: localStorage tiene un límite y reventarlo sería
     // perderlo todo, no solo lo más viejo.
     escribir(K_APARTADAS, a.slice(-TOPE_APARTADAS));
-    avisarEnvio(s.idLocal, 'apartada', entrada.motivo);
+
+    // Quien aparta mientras reordena la cola pasa su lista de avisos y los
+    // suelta después de escribirla. Ver soltarAvisos().
+    if (avisos) avisos.push([s.idLocal, 'apartada', entrada.motivo]);
+    else avisarEnvio(s.idLocal, 'apartada', entrada.motivo);
   }
 
   /** Devuelve las apartadas a la cola para volver a intentarlo. */
@@ -312,16 +342,20 @@ window.Datos = (function () {
     const a = apartadas();
     if (!a.length) return 0;
 
+    const avisos = [];
     a.forEach(function (s) {
       const limpia = Object.assign({}, s);
       delete limpia.apartadaEn;
       delete limpia.motivo;
       limpia.intentos = 0;            // vuelve a tener sus cinco oportunidades
       encolar(limpia);
-      avisarEnvio(limpia.idLocal, 'pendiente', '');
+      avisos.push([limpia.idLocal, 'pendiente', '']);
     });
 
+    // Primero se vacía la lista de apartadas y luego se avisa: mientras las
+    // sesiones estén en las dos listas, la banda contaría el doble.
     escribir(K_APARTADAS, []);
+    soltarAvisos(avisos);
     return a.length;
   }
 
@@ -353,19 +387,25 @@ window.Datos = (function () {
     let apartadasN = 0;
     const quedan  = [];          // siguen en la cola al terminar
 
+    // Ningún aviso sale hasta que la cola guardada diga la verdad: mientras
+    // una sesión esté a la vez en la cola y en las apartadas, la banda cuenta
+    // una de más. Ver soltarAvisos().
+    const avisos  = [];
+
     for (let i = 0; i < c.length; i++) {
       const s = c[i];
 
       try {
         await RPC.llamar('paciente_guardar_sesion', { p_codigo: codigo(), p_sesion: s });
         subidas++;
-        avisarEnvio(s.idLocal, 'enviada');
+        avisos.push([s.idLocal, 'enviada', '']);
         continue;
       } catch (e) {
         if (e.tipo === 'red' || e.tipo === 'codigo' || e.tipo === 'sin-config') {
           // No es cosa de esta sesión: se guarda la cola tal cual y se corta.
           const resto = quedan.concat(c.slice(i));
           escribir(K_COLA, resto);
+          soltarAvisos(avisos);
           return {
             subidas: subidas, quedan: resto.length,
             apartadas: apartadasN, cortada: e.tipo
@@ -377,16 +417,17 @@ window.Datos = (function () {
         s.ultimoError = e.message || 'El servidor la rechazó';
 
         if (s.intentos >= MAX_INTENTOS) {
-          apartar(s, s.ultimoError);
+          apartar(s, s.ultimoError, avisos);
           apartadasN++;
         } else {
           quedan.push(s);
-          avisarEnvio(s.idLocal, 'pendiente', s.ultimoError);
+          avisos.push([s.idLocal, 'pendiente', s.ultimoError]);
         }
       }
     }
 
     escribir(K_COLA, quedan);
+    soltarAvisos(avisos);
     return {
       subidas: subidas, quedan: quedan.length,
       apartadas: apartadasN, cortada: null
